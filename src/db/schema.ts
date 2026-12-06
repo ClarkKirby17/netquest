@@ -1,6 +1,6 @@
 import {
   pgTable, serial, integer, varchar, text, boolean, timestamp, date,
-  pgEnum, uniqueIndex, index, jsonb, uuid,
+  pgEnum, uniqueIndex, index, jsonb, uuid, smallint,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -427,6 +427,9 @@ export const gameAssessments = pgTable(
     /* Arcade: leaderboard points for a 100% run (scaled by score), and an
        optional cover picture for the grid. */
     pointsPerRun: integer("points_per_run").notNull().default(50),
+    /* Net CLI: one briefing per scenario (index 0 = scenario 1). Each run
+       picks a random scenario; see lib/game-assessments/cli.ts. */
+    cliBriefings: jsonb("cli_briefings").$type<string[]>(),
     /* Built in: the one arcade game per game type every student sees
        from the start (lib/game-assessments/starter.ts). Can't be deleted. */
     isBuiltin: boolean("is_builtin").notNull().default(false),
@@ -520,6 +523,8 @@ export const gameSessions = pgTable(
     pointsAwarded: integer("points_awarded").notNull().default(0), // arcade leaderboard points
     /* Net CLI: the commands typed this session; the server replays them to grade. */
     cliLog: jsonb("cli_log").$type<string[]>(),
+    /* Net CLI: the scenario this run got (null = the game has no scenarios). */
+    cliVariant: smallint("cli_variant"),
   },
   (t) => ({
     oneActive: uniqueIndex("gsess_one_active_idx")
@@ -543,6 +548,9 @@ export const gameCliObjectives = pgTable(
     value: varchar("value", { length: 120 }),
     value2: varchar("value2", { length: 120 }),
     sortOrder: integer("sort_order").notNull().default(0),
+    /* 0 = part of every run; n > 0 = only in scenario n (one random
+       scenario per run). */
+    variant: smallint("variant").notNull().default(0),
     /* On the built-in game; removed when an admin adds an objective of their own. */
     isStarter: boolean("is_starter").notNull().default(false),
   },

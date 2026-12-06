@@ -7,7 +7,8 @@ import type { AssessmentGame } from "@/db/schema";
 import { GAMES, normalizeSettings, placeQuestions } from "@/lib/game-assessments/games";
 import { GameError, loadPlayContext, studentState } from "@/lib/game-assessments/engine";
 import { dailyScoringRuns, scoringRunsToday } from "@/lib/game-assessments/arcade";
-import { cliObjectivesFor } from "@/lib/game-assessments/cli";
+import { cliScenario, cliVariants } from "@/lib/game-assessments/cli";
+import { isFinalTask, maxPointsFor } from "@/lib/game-assessments/final";
 import GameRunner from "./GameRunner";
 
 type Props = {
@@ -38,11 +39,15 @@ export default async function GamePage({ game, params, searchParams }: Props) {
   /* Each game has its own route; send a mismatched URL to the right one. */
   if (a.game !== game) redirect(`/games/${a.game}/${a.id}${qs.toString() ? `?${qs.toString()}` : ""}`);
 
+  const final = isFinalTask(a);
   const exitHref = preview
     ? `${a.kind === "arcade" ? "/admin/arcade" : "/admin/game-assessments"}/${a.id}?tab=preview`
-    : a.kind === "arcade" || !a.moduleId
-      ? "/student/arcade"
-      : `/student/modules/${a.moduleId}`;
+    : final
+      ? "/student/assessment"
+      : a.kind === "arcade" || !a.moduleId
+        ? "/student/arcade"
+        : `/student/modules/${a.moduleId}`;
+  const exitLabel = final ? "Back to the final assessment" : a.kind === "arcade" ? "Back to arcade games" : "Back to module";
 
   try {
     await loadPlayContext(actor, a.id, preview);
@@ -68,7 +73,9 @@ export default async function GamePage({ game, params, searchParams }: Props) {
 
   /* Arcade: how many of today's point runs are left for this game. */
   let arcade: { pointsPerRun: number; scoringRunsLeft: number; dailyLimit: number } | null = null;
-  if (a.kind === "arcade") {
+  /* Module games and final tasks: points = the score's percent of this, if passed. */
+  const maxPoints = a.kind === "arcade" && !final ? null : await maxPointsFor(a);
+  if (a.kind === "arcade" && !final) {
     const dailyLimit = await dailyScoringRuns();
     const used = preview ? 0 : await scoringRunsToday(actor.userId, a.id);
     arcade = { pointsPerRun: a.pointsPerRun, dailyLimit, scoringRunsLeft: Math.max(0, dailyLimit - used) };
@@ -78,7 +85,10 @@ export default async function GamePage({ game, params, searchParams }: Props) {
 
   /* Net CLI: a terminal with objectives, no questions. */
   if (GAMES[a.game].terminal) {
-    const objectives = await cliObjectivesFor(a.id);
+    /* What the intro shows before a run starts. With scenarios, the run's
+       own scenario (picked by the server) replaces this when it starts. */
+    const variants = await cliVariants(a.id);
+    const { objectives } = await cliScenario(a, variants[0] ?? null);
     if (objectives.length === 0) return <Blocked message="This game has no objectives yet." href={exitHref} />;
     return (
       <GameRunner
@@ -92,7 +102,7 @@ export default async function GamePage({ game, params, searchParams }: Props) {
         endsWhen="all-answered"
         requiredCount={objectives.length}
         exitHref={exitHref}
-        terminal={{ objectives, briefing: a.instructions }}
+        terminal={{ objectives, briefing: a.instructions, imageUrl: a.coverUrl }}
         info={{
           title: a.title,
           gameName: GAMES[a.game].name,
@@ -106,6 +116,8 @@ export default async function GamePage({ game, params, searchParams }: Props) {
           requireFullscreen: a.requireFullscreen,
           preview,
           arcade,
+          maxPoints,
+          exitLabel,
           terminal: true,
         }}
       />
@@ -149,6 +161,8 @@ export default async function GamePage({ game, params, searchParams }: Props) {
         requireFullscreen: a.requireFullscreen,
         preview,
         arcade,
+        maxPoints,
+        exitLabel,
       }}
     />
   );

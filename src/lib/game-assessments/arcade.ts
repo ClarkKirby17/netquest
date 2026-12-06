@@ -102,7 +102,9 @@ export async function arcadeGamesFor(userId: number) {
     .select()
     .from(gameAssessments)
     .where(and(eq(gameAssessments.kind, "arcade"), eq(gameAssessments.status, "published")))
-    .orderBy(desc(gameAssessments.publishedAt));
+    .orderBy(desc(gameAssessments.publishedAt))
+    /* Net CLI games are the final assessment (Assessment task page), not arcade games. */
+    .then((rows) => rows.filter((g) => !GAMES[g.game].terminal));
   if (games.length === 0) return [];
   const ids = games.map((g) => g.id);
 

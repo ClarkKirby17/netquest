@@ -142,7 +142,7 @@ describe("xpForPass", () => {
   });
 });
 
-import { appDayStart, pointsForRun } from "@/lib/game-assessments/arcade-rules";
+import { appDayStart, pointsForRun, pointsForScore, pointsTopUp } from "@/lib/game-assessments/arcade-rules";
 
 describe("arcade rules", () => {
   it("points scale with the score and stay whole", () => {
@@ -152,6 +152,21 @@ describe("arcade rules", () => {
     expect(pointsForRun(50, 0)).toBe(0);
     expect(pointsForRun(50, 150)).toBe(50);
     expect(pointsForRun(50, -5)).toBe(0);
+  });
+
+  it("module and final points: 0 below the pass mark, else that percent", () => {
+    expect(pointsForScore(100, 69, 70)).toBe(0);
+    expect(pointsForScore(100, 70, 70)).toBe(70);
+    expect(pointsForScore(100, 80, 70)).toBe(80);
+    expect(pointsForScore(100, 100, 70)).toBe(100);
+    expect(pointsForScore(75, 80, 70)).toBe(60);
+  });
+
+  it("a replay only tops up to the best score", () => {
+    expect(pointsTopUp(80, 0)).toBe(80); // first pass at 80%
+    expect(pointsTopUp(70, 80)).toBe(0); // a lower replay adds nothing
+    expect(pointsTopUp(90, 80)).toBe(10); // a better replay adds the difference
+    expect(pointsTopUp(0, 0)).toBe(0); // a fail adds nothing
   });
 
   it("a day starts at local midnight in the school's time zone", () => {

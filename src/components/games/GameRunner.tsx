@@ -59,7 +59,7 @@ export default function GameRunner({
   terminal = null,
 }: {
   /* Net CLI: a terminal with objectives replaces the Phaser world. */
-  terminal?: { objectives: PlayableObjective[]; briefing: string } | null;
+  terminal?: { objectives: PlayableObjective[]; briefing: string; imageUrl?: string | null } | null;
   game: AssessmentGame;
   assessmentId: number;
   preview: boolean;
@@ -121,6 +121,9 @@ export default function GameRunner({
   /* Net CLI: the commands typed this session, and objectives met. */
   const cliLog = useRef<string[]>([]);
   const [cliStart, setCliStart] = useState<string[]>([]);
+  /* Net CLI: the run's own scenario from the server (random per run). */
+  const [cliRun, setCliRun] = useState<{ objectives: PlayableObjective[]; briefing: string } | null>(null);
+  const term = terminal ? (cliRun ?? terminal) : null;
   const [cliMet, setCliMet] = useState(0);
   const cliSaveTimer = useRef<number | null>(null);
   const logArg = () => (terminal ? cliLog.current : undefined);
@@ -129,7 +132,7 @@ export default function GameRunner({
   const live = useRef({ phase, question, pauseMenu, world });
   live.current = { phase, question, pauseMenu, world };
   const doneRef = useRef<Record<string, boolean>>({});
-  const total = terminal ? terminal.objectives.length : (session?.slots.length ?? initialSlots.length);
+  const total = term ? term.objectives.length : (session?.slots.length ?? initialSlots.length);
 
   useEffect(() => {
     preloadSounds();
@@ -245,6 +248,7 @@ export default function GameRunner({
 
       if (remount) {
         setCliStart(s.cliLog ?? []);
+        if (s.cli) setCliRun({ objectives: s.cli.objectives, briefing: s.cli.briefing });
         bootSlots.current = s.slots;
         setBoot((b) => ({ ...b, slots: s.slots, done: s.done }));
         setGameKey((k) => k + 1);
@@ -655,8 +659,9 @@ export default function GameRunner({
       {showGame && terminal && (
         <CliTerminal
           key={gameKey}
-          objectives={terminal.objectives}
-          briefing={terminal.briefing}
+          objectives={term!.objectives}
+          briefing={term!.briefing}
+          imageUrl={terminal.imageUrl}
           initialLog={cliStart}
           disabled={phase !== "playing" || paused || pauseMenu}
           onLog={(log) => {

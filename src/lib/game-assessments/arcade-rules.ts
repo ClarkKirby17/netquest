@@ -21,3 +21,16 @@ export function appDayStart(now = new Date(), tz = TZ): Date {
 export const pointsForRun = (pointsPerRun: number, percent: number) =>
   Math.max(0, Math.round((pointsPerRun * Math.max(0, Math.min(100, percent))) / 100));
 
+
+/**
+ * Points for a module game or a final assessment task: nothing below the
+ * pass mark; at or above it, that percent of the maximum (80% of 100 = 80).
+ */
+export const pointsForScore = (maxPoints: number, percent: number, passingScore: number) =>
+  percent >= passingScore ? pointsForRun(maxPoints, percent) : 0;
+
+/**
+ * What a new run adds: only the part above what earlier runs already
+ * earned, so a student's total for one game is their best score's points.
+ */
+export const pointsTopUp = (owed: number, alreadyEarned: number) => Math.max(0, owed - Math.max(0, alreadyEarned));

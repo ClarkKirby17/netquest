@@ -95,7 +95,7 @@ export async function assessmentForEditor(id: number) {
 
   const answered = new Set(await answeredQuestionIds(qIds));
   const realSessions = await realSessionCount(id);
-  const cliObjectives = GAMES[row.a.game].terminal ? await cliObjectivesFor(id) : [];
+  const cliObjectives = GAMES[row.a.game].terminal ? await cliObjectivesFor(id, "all") : [];
   const starterObjectives = cliObjectives.length
     ? new Set(
         (await db.query.gameCliObjectives.findMany({ where: eq(gameCliObjectives.assessmentId, id) }))

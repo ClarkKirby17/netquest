@@ -3,6 +3,7 @@ import { Award, Crown, Trophy, TrendingUp } from "lucide-react";
 import { requireRole } from "@/lib/guard";
 import { initials, SCOPES, standings, type Scope, type Standing } from "@/lib/standings";
 import { cn } from "@/lib/utils";
+import TimeBoards from "./TimeBoards";
 
 const SCOPE_LABEL: Record<Scope, string> = { class: "My class", section: "My section", all: "Everyone" };
 
@@ -13,10 +14,22 @@ const METAL = [
   { ring: "#d6905c", glow: "rgba(214,144,92,.3)", label: "3rd" },
 ];
 
-export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ scope?: string }> }) {
+const BOARDS = [
+  { key: "points", label: "Points" },
+  { key: "finish", label: "Fastest finish" },
+  { key: "runs", label: "Fastest runs" },
+] as const;
+type Board = (typeof BOARDS)[number]["key"];
+
+export default async function LeaderboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ scope?: string; board?: string; game?: string }>;
+}) {
   const me = await requireRole("student");
-  const { scope: raw } = await searchParams;
+  const { scope: raw, board: rawBoard, game } = await searchParams;
   const scope: Scope = SCOPES.includes(raw as Scope) ? (raw as Scope) : "class";
+  const board: Board = BOARDS.some((b) => b.key === rawBoard) ? (rawBoard as Board) : "points";
   const { rows, me: mine, ahead } = await standings(me.userId, scope);
 
   const leader = rows[0]?.points ?? 0;
@@ -29,13 +42,19 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">Leaderboard</h1>
-          <p className="mt-1.5 text-[var(--color-muted)]">Points come from finishing modules and passing assessment games.</p>
+          <p className="mt-1.5 text-[var(--color-muted)]">
+            {board === "points"
+              ? "Points come from your module game scores, the final assessment and arcade runs."
+              : board === "finish"
+                ? "Who finished every module the fastest."
+                : "The fastest passing run on each game."}
+          </p>
         </div>
         <nav className="inline-flex rounded-[12px] border border-[var(--color-line)] bg-[var(--color-deep)] p-1" aria-label="Who to compare with">
           {SCOPES.map((s) => (
             <Link
               key={s}
-              href={`/student/leaderboard?scope=${s}`}
+              href={`/student/leaderboard?scope=${s}${board !== "points" ? `&board=${board}` : ""}${board === "runs" && game ? `&game=${game}` : ""}`}
               aria-current={scope === s ? "page" : undefined}
               className={cn(
                 "rounded-[9px] px-4 py-2 text-sm transition-colors",
@@ -50,7 +69,27 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
         </nav>
       </div>
 
-      {rows.length === 0 ? (
+      <nav className="mb-6 flex gap-1 border-b border-[var(--color-line)]" aria-label="Leaderboard">
+        {BOARDS.map((b) => (
+          <Link
+            key={b.key}
+            href={`/student/leaderboard?scope=${scope}${b.key === "points" ? "" : `&board=${b.key}`}`}
+            aria-current={board === b.key ? "page" : undefined}
+            className={cn(
+              "-mb-px border-b-2 px-4 py-2.5 text-sm transition-colors",
+              board === b.key
+                ? "border-[var(--color-signal)] font-semibold text-[var(--color-text)]"
+                : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-text)]"
+            )}
+          >
+            {b.label}
+          </Link>
+        ))}
+      </nav>
+
+      {board !== "points" ? (
+        <TimeBoards userId={me.userId} scope={scope} board={board} gameId={Number(game) || null} />
+      ) : rows.length === 0 ? (
         <div className="nq-card flex flex-col items-center px-6 py-16 text-center">
           <Trophy size={28} className="text-[var(--color-muted)]" />
           <p className="mt-3 font-semibold">Nobody here yet</p>

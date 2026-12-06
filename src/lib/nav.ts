@@ -2,6 +2,7 @@ import {
   Award,
   BarChart3,
   BookOpen,
+  ClipboardCheck,
   Database,
   FileText,
   Gamepad,
@@ -30,6 +31,7 @@ export const NAV: Record<Role, NavItem[]> = {
   student: [
     { label: "Dashboard", href: "/student", icon: LayoutDashboard },
     { label: "Modules", href: "/student/modules", icon: BookOpen },
+    { label: "Assessment task", href: "/student/assessment", icon: ClipboardCheck },
     { label: "Arcade games", href: "/student/arcade", icon: Gamepad2 },
     { label: "Leaderboard", href: "/student/leaderboard", icon: Trophy },
     { label: "Achievements", href: "/student/achievements", icon: Award },

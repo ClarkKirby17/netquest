@@ -1,5 +1,5 @@
 import {
-  Award, BookOpen, Flame, Gamepad2, Gem, GraduationCap, Joystick, Layers, Layers3, Star, Target, Trophy, Zap,
+  Award, BadgeCheck, BookOpen, Flame, Gamepad2, Gem, GraduationCap, Joystick, Layers, Layers3, Medal, Star, Target, Timer, Trophy, Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -9,6 +9,7 @@ import type { LucideIcon } from "lucide-react";
    here when a new badge uses a new icon; unknown names fall back to Award. */
 const ICONS: Record<string, LucideIcon> = {
   award: Award,
+  "badge-check": BadgeCheck,
   "book-open": BookOpen,
   flame: Flame,
   "gamepad-2": Gamepad2,
@@ -16,9 +17,11 @@ const ICONS: Record<string, LucideIcon> = {
   "graduation-cap": GraduationCap,
   joystick: Joystick,
   layers: Layers,
+  medal: Medal,
   "layers-3": Layers3,
   star: Star,
   target: Target,
+  timer: Timer,
   trophy: Trophy,
   zap: Zap,
 };

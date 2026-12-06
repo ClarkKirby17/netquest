@@ -23,6 +23,10 @@ export type GameInfoProps = {
   preview: boolean;
   /* Arcade games: leaderboard points instead of a pass mark. */
   arcade?: { pointsPerRun: number; scoringRunsLeft: number; dailyLimit: number } | null;
+  /* Module games and final tasks: most points (earned as the score's percent, once passed). */
+  maxPoints?: number | null;
+  /* Text of the button that leaves the game. */
+  exitLabel?: string;
   /* Net CLI: a terminal with objectives instead of a world with questions. */
   terminal?: boolean;
   /* Arcade lives for this run (null: none). */
@@ -107,6 +111,11 @@ export function IntroScreen({
           ) : (
             <>
               <span className="rounded-full border border-[var(--color-line)] px-3 py-1">Pass at {info.passingScore}%</span>
+              {info.maxPoints ? (
+                <span className="rounded-full border border-[rgba(0,245,160,.35)] px-3 py-1 text-[var(--color-signal)]">
+                  Up to {info.maxPoints} points (your score&apos;s %, once you pass)
+                </span>
+              ) : null}
               <span className="rounded-full border border-[var(--color-line)] px-3 py-1">{info.preview ? "Preview" : attemptsText}</span>
             </>
           )}
@@ -178,7 +187,7 @@ export function IntroScreen({
           <button autoFocus onClick={onStart} disabled={busy} className="btn btn-primary px-6 disabled:opacity-70">
             {busy ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />} Start game
           </button>
-          <button onClick={onExit} className="btn btn-ghost">{info.arcade ? "Back to arcade games" : "Back to module"}</button>
+          <button onClick={onExit} className="btn btn-ghost">{info.exitLabel ?? (info.arcade ? "Back to arcade games" : "Back to module")}</button>
         </div>
       </div>
     </div>
@@ -578,6 +587,23 @@ export function ResultsScreen({
           </div>
         )}
 
+        {result.points && !result.isPreview && (
+          <div className="nq-pop-in mx-auto mt-5 max-w-xs rounded-[12px] border border-[rgba(0,201,255,.35)] bg-[var(--color-wire-soft)] px-4 py-3 text-sm">
+            {result.points.earned > 0 ? (
+              <div className="font-[family-name:var(--font-display-src)] text-2xl font-bold text-[var(--color-wire)]">
+                +{result.points.earned} points
+              </div>
+            ) : (
+              <div className="text-[var(--color-muted)]">
+                {passed ? "No new points: your best score on this game already counts." : `No points: reach ${result.passingScore}% to earn points.`}
+              </div>
+            )}
+            <div className="mt-0.5 text-[var(--color-muted)]">
+              {result.points.total} of {result.points.max} points earned on this game (best score counts).
+            </div>
+          </div>
+        )}
+
         {result.xp && (
           <div className="nq-pop-in mx-auto mt-5 max-w-xs rounded-[12px] border border-[rgba(0,245,160,.3)] bg-[var(--color-signal-soft)] px-4 py-3 text-left text-sm">
             <div className="flex justify-between"><span>Pass reward</span><span>+{result.xp.base} XP</span></div>
@@ -608,7 +634,7 @@ export function ResultsScreen({
             </button>
           )}
           <button autoFocus onClick={onExit} className={passed || !result.canRetry ? "btn btn-primary" : "btn btn-ghost"}>
-            Return to module
+            {result.finalTask ? "Return to the final assessment" : result.kind === "arcade" ? "Return to arcade games" : "Return to module"}
           </button>
         </div>
         {result.retryAt && (

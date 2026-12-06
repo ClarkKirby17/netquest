@@ -6,6 +6,7 @@ import {
 import { onLessonCompleted, onModuleCompleted } from "./gamification";
 import { renderEmbeds } from "./embeds";
 import { extractChecks, passedCheckKeys } from "./lesson-checks/reader";
+import { checkSpeedrunner } from "./speed";
 
 /* ══════════════════════════════════════════════════════════════
    LEARNING ENGINE
@@ -460,6 +461,9 @@ async function checkModuleCompletion(userId: number, moduleId: number): Promise<
   });
 
   await onModuleCompleted(userId);
+  /* The whole course done: a top-3 finishing time earns "speedrunner". */
+  const stats = await overallStats(userId);
+  if (stats.modulesTotal > 0 && stats.modulesDone === stats.modulesTotal) await checkSpeedrunner(userId);
 
   return true;
 }

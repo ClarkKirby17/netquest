@@ -7,7 +7,9 @@ import type { GameAssessment, GameSession, Role } from "@/db/schema";
 import { modulesForStudent, refreshModuleCompletion } from "@/lib/learning";
 import { onGameAssessmentPassed } from "@/lib/gamification";
 import { GAMES, normalizeSettings, placeQuestions } from "./games";
-import { cliObjectivesFor, gradeCli } from "./cli";
+import { cliObjectiveCounts, cliScenario, gradeCli, pickCliVariant } from "./cli";
+import { awardScorePoints, checkCertificateBadge, finalUnlocked, isFinalTask, type ScorePoints } from "./final";
+import { checkSpeedRecord } from "@/lib/speed";
 import { cleanLog } from "@/lib/cli-sim";
 import { awardArcadeRun, type ArcadeRunResult } from "./arcade";
 import {
@@ -85,7 +87,15 @@ export async function loadPlayContext(actor: Actor, assessmentId: number, previe
   }
   if (actor.role !== "student") throw new GameError("forbidden", "Only students can take assessments. Admins use Preview.");
   if (a.status !== "published") throw new GameError("not_published", "This assessment isn't available.");
-  /* Arcade games are always open. */
+  /* The final assessment (Net CLI) opens once every module is complete;
+     arcade games are always open. */
+  if (isFinalTask(a)) {
+    const f = await finalUnlocked(actor.userId);
+    if (!f.unlocked) {
+      throw new GameError("locked", `The final assessment opens once every module is complete (${f.done} of ${f.total} done).`);
+    }
+    return { a };
+  }
   if (a.kind === "arcade") return { a };
   if (!a.moduleId) throw new GameError("not_found", "This assessment isn't attached to a module.");
 
@@ -184,7 +194,7 @@ export async function moduleGameFor(userId: number, moduleId: number) {
   });
   if (!a) return null;
 
-  const questionCount = isTerminal(a) ? (await cliObjectivesFor(a.id)).length : (await activeQuestions(a.id)).length;
+  const questionCount = isTerminal(a) ? (await cliObjectiveCounts([a.id])).get(a.id) ?? 0 : (await activeQuestions(a.id)).length;
   const card = (await modulesForStudent(userId)).find((m) => m.id === moduleId);
   const unlocked = Boolean(card && card.state !== "locked" && card.lessonsComplete);
   const state = await studentState(userId, a);
@@ -214,9 +224,11 @@ const isTerminal = (a: GameAssessment) => Boolean(GAMES[a.game].terminal);
 
 async function newSession(actor: Actor, a: GameAssessment, opts: { preview: boolean; attemptNumber: number; restartOf?: string }) {
   let placement: { questionId: number }[] = [];
+  let cliVariant: number | null = null;
   if (isTerminal(a)) {
-    /* Net CLI: objectives, no questions. */
-    if ((await cliObjectivesFor(a.id)).length === 0) throw new GameError("empty", "This game has no objectives yet.");
+    /* Net CLI: objectives, no questions. Each run gets a random scenario. */
+    cliVariant = await pickCliVariant(a.id, actor.userId);
+    if ((await cliScenario(a, cliVariant)).objectives.length === 0) throw new GameError("empty", "This game has no objectives yet.");
   } else {
     const questions = await activeQuestions(a.id);
     placement = await placementFor(a, questions);
@@ -236,6 +248,7 @@ async function newSession(actor: Actor, a: GameAssessment, opts: { preview: bool
         isPreview: opts.preview,
         restartOf: opts.restartOf ?? null,
         questionIds: placement.map((p) => p.questionId),
+        cliVariant,
         expiresAt: new Date(now + ttl),
       })
       .returning();
@@ -303,6 +316,8 @@ async function sessionPayload(s: GameSession, a: GameAssessment) {
     timing: timingOf(s, a),
     /* Net CLI: the commands typed so far, so a reload picks up where it left off. */
     cliLog: s.cliLog ?? [],
+    /* Net CLI: this run's scenario (objectives + briefing). */
+    cli: isTerminal(a) ? await cliScenario(a, s.cliVariant) : null,
   };
 }
 export type SessionPayload = Awaited<ReturnType<typeof sessionPayload>>;
@@ -658,7 +673,7 @@ async function closeSession(
   let log: string[] | undefined;
   if (isTerminal(a)) {
     /* Net CLI: replay the commands (sent now, or the last ones saved). */
-    const graded = gradeCli(await cliObjectivesFor(a.id), cliLog ?? s.cliLog ?? [], a.passingScore);
+    const graded = gradeCli((await cliScenario(a, s.cliVariant)).objectives, cliLog ?? s.cliLog ?? [], a.passingScore);
     score = graded.score;
     log = graded.log;
   }
@@ -692,7 +707,16 @@ async function closeSession(
   let moduleCompleted = false;
   let xp: PassXp | null = null;
   let arcade: ArcadeRunResult | null = null;
-  if (!closed.isPreview && a.kind === "arcade") {
+  let points: ScorePoints | null = null;
+  if (!closed.isPreview && isFinalTask(a)) {
+    /* Final assessment task: points for the best passing score, no module. */
+    await refreshProgress(closed.userId, a.id);
+    points = await awardScorePoints(closed, a);
+    if (closed.passed) {
+      await checkSpeedRecord(closed.userId, a.id, closed.id);
+      await checkCertificateBadge(closed.userId);
+    }
+  } else if (!closed.isPreview && a.kind === "arcade") {
     /* Arcade: leaderboard points for today's first runs; no module, no XP. */
     await refreshProgress(closed.userId, a.id);
     arcade = await awardArcadeRun(closed, a);
@@ -724,21 +748,24 @@ async function closeSession(
         await onGameAssessmentPassed(closed.userId, closed.percent, closed.attemptNumber, xp.total);
       }
       if (a.moduleId) moduleCompleted = await refreshModuleCompletion(closed.userId, a.moduleId);
+      await checkSpeedRecord(closed.userId, a.id, closed.id);
     }
+    /* Module points: 0 below the pass mark, else that percent of the module's points (best score counts). */
+    points = await awardScorePoints(closed, a);
   }
-  return resultFor(closed, a, { moduleCompleted, xp, arcade }, score);
+  return resultFor(closed, a, { moduleCompleted, xp, arcade, points }, score);
 }
 
 async function resultFor(
   s: GameSession,
   a: GameAssessment,
-  extra: { moduleCompleted: boolean; xp?: PassXp | null; arcade?: ArcadeRunResult | null },
+  extra: { moduleCompleted: boolean; xp?: PassXp | null; arcade?: ArcadeRunResult | null; points?: ScorePoints | null },
   score?: ReturnType<typeof scoreSession>
 ) {
   const sc =
     score ??
     (isTerminal(a)
-      ? gradeCli(await cliObjectivesFor(a.id), s.cliLog ?? [], a.passingScore).score
+      ? gradeCli((await cliScenario(a, s.cliVariant)).objectives, s.cliLog ?? [], a.passingScore).score
       : scoreSession(
           await snapshotQuestions(s),
           await db.select().from(gameSessionAnswers).where(eq(gameSessionAnswers.sessionId, s.id)),
@@ -765,6 +792,9 @@ async function resultFor(
     kind: a.kind,
     /* Arcade: points this run earned (only on the request that closed it). */
     arcade: extra.arcade ?? null,
+    /* Module game / final task: points this run added and the game's total so far. */
+    points: extra.points ?? null,
+    finalTask: isFinalTask(a),
   };
 }
 export type GameResult = Awaited<ReturnType<typeof resultFor>>;

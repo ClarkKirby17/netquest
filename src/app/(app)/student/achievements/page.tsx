@@ -11,6 +11,7 @@ const GROUPS: { title: string; blurb: string; slugs: string[] }[] = [
   { title: "Assessment games", blurb: "How you pass module games", slugs: ["quiz-first-try", "perfect-score"] },
   { title: "Habits", blurb: "Showing up and levelling up", slugs: ["streak-3", "streak-7", "level-5"] },
   { title: "Arcade", blurb: "Runs and high scores", slugs: ["first-game", "arcade-regular", "high-roller"] },
+  { title: "Speed and certification", blurb: "Time leaderboards and the final assessment", slugs: ["speedrunner", "speed-record", "cli-certified"] },
 ];
 
 export default async function AchievementsPage() {

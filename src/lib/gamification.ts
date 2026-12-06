@@ -3,7 +3,6 @@ import {
   db, gamification, badges, userBadges, studentProfiles, notifications,
   auditLogs, lessonProgress, moduleProgress, modules, gameScores,
 } from "@/db";
-import { getSettingInt } from "./settings";
 
 /* ══════════════════════════════════════════════════════════════
    GAMIFICATION
@@ -187,12 +186,8 @@ export async function onModuleCompleted(userId: number) {
   try {
     await touchStreak(userId);
     await addXp(userId, 60);
-
-    const points = await getSettingInt("module_points", 100);
-    await db
-      .update(studentProfiles)
-      .set({ totalPoints: sql`${studentProfiles.totalPoints} + ${points}` })
-      .where(eq(studentProfiles.userId, userId));
+    /* Leaderboard points for a module now come from its game score
+       (lib/game-assessments/final.ts: awardScorePoints), not a flat amount. */
 
     const [{ done }] = await db
       .select({ done: count() })

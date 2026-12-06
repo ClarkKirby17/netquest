@@ -41,7 +41,8 @@ export default async function AdminArcadePage({
         <h1 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">Arcade games</h1>
         <p className="mt-1.5 max-w-2xl text-[var(--color-muted)]">
           Standalone games students play for leaderboard points. Only published games show on the students&apos; Arcade page;
-          make a new one from any game type.
+          make a new one from any game type. Net CLI games are the final assessment instead: they show on the students&apos;
+          Assessment task page and open once every module is complete.
         </p>
       </div>
 
@@ -69,6 +70,7 @@ export default async function AdminArcadePage({
                       <span className="absolute left-2.5 top-2.5">
                         {live ? <Pill tone="signal">published</Pill> : <Pill>draft</Pill>}
                         {a.isBuiltin && <span className="ml-1.5"><Pill tone="wire">built in</Pill></span>}
+                        {GAMES[a.game].terminal && <span className="ml-1.5"><Pill tone="warn">final assessment</Pill></span>}
                       </span>
                     </div>
                   </Link>

@@ -50,7 +50,7 @@ export function DetailsFields({
             />
             <p className={helpCx}>Scaled by the run&apos;s score (80% = 80% of this). Only a student&apos;s first runs each day earn points (Settings: arcade scoring runs, default 3).</p>
           </div>
-          <CoverField initial={current?.coverUrl} />
+          <CoverField initial={current?.coverUrl} terminal={Boolean(GAMES[(current?.game ?? defaultGame ?? "") as AssessmentGame]?.terminal)} />
         </div>
       ) : (
       <div>

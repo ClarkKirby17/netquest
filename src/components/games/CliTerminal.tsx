@@ -42,6 +42,7 @@ function rebuild(log: readonly string[]) {
 export default function CliTerminal({
   objectives,
   briefing,
+  imageUrl,
   initialLog,
   disabled,
   onLog,
@@ -51,6 +52,8 @@ export default function CliTerminal({
 }: {
   objectives: PlayableObjective[];
   briefing: string;
+  /* Optional picture above the objectives (e.g. the lab topology). */
+  imageUrl?: string | null;
   initialLog: string[];
   /* Paused, a question-free freeze, or finishing: no typing. */
   disabled: boolean;
@@ -68,6 +71,7 @@ export default function CliTerminal({
   const screenRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const allMetSent = useRef(false);
+  const [zoom, setZoom] = useState(false);
 
   const met = objectives.map((o) => isObjectiveMet(o, sim.device));
   const metCount = met.filter(Boolean).length;
@@ -170,6 +174,17 @@ export default function CliTerminal({
         </div>
 
         <aside className="max-h-[40vh] overflow-y-auto border-t border-[var(--color-line)] bg-[var(--color-deep)] p-5 lg:max-h-none lg:border-l lg:border-t-0">
+          {imageUrl && (
+            <button
+              type="button"
+              onClick={() => setZoom(true)}
+              className="mb-4 block w-full overflow-hidden rounded-[10px] border border-[var(--color-line)] bg-[var(--color-void)]"
+              aria-label="Enlarge the picture"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={imageUrl} alt="Scenario diagram" className="max-h-56 w-full object-contain" />
+            </button>
+          )}
           <h2 className="font-[family-name:var(--font-display-src)] text-base font-bold">Objectives</h2>
           {briefing && <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[var(--color-muted)]">{briefing}</p>}
           <ul className="mt-4 space-y-2.5">
@@ -198,6 +213,17 @@ export default function CliTerminal({
             <Flag size={15} aria-hidden /> Finish and score ({metCount}/{objectives.length})
           </button>
         </aside>
+        {zoom && imageUrl && (
+          <button
+            type="button"
+            onClick={() => setZoom(false)}
+            className="absolute inset-0 z-40 grid cursor-zoom-out place-items-center bg-[rgba(3,6,12,.92)] p-6"
+            aria-label="Close the picture"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={imageUrl} alt="Scenario diagram, enlarged" className="max-h-full max-w-full object-contain" />
+          </button>
+        )}
       </div>
     </div>
   );

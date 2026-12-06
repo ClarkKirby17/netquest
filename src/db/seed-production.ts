@@ -68,6 +68,9 @@ const BADGES = [
   { slug: "arcade-regular", name: "Arcade Regular", description: "Finish 10 arcade runs.", icon: "joystick", sortOrder: 10 },
   { slug: "high-roller", name: "High Roller", description: "Score 900+ on Hard.", icon: "gem", sortOrder: 11 },
   { slug: "level-5", name: "Rising Star", description: "Reach level 5.", icon: "star", sortOrder: 12 },
+  { slug: "speedrunner", name: "Speedrunner", description: "Be one of the 3 fastest to finish every module.", icon: "timer", sortOrder: 13 },
+  { slug: "speed-record", name: "Record Breaker", description: "Set the fastest passing time on a module game or final task.", icon: "medal", sortOrder: 14 },
+  { slug: "cli-certified", name: "CLI Certified", description: "Pass the Net CLI final assessment at Easy, Medium and Hard.", icon: "badge-check", sortOrder: 15 },
 ];
 
 async function main() {
