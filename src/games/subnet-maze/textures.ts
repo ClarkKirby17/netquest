@@ -72,6 +72,43 @@ export function makeTextures(scene: Phaser.Scene) {
     });
   }
 
+  /* The packet-eater (Pac-Man style), facing right: mouth open / closed. */
+  canvasTexture(
+    scene,
+    "sm-pac",
+    40,
+    20,
+    (c) => {
+      for (const [ox, open] of [[0, 0.32], [20, 0.04]] as const) {
+        c.fillStyle = "#00f5a0";
+        c.beginPath();
+        c.moveTo(ox + 10, 10);
+        c.arc(ox + 10, 10, 9, open * Math.PI, (2 - open) * Math.PI);
+        c.closePath();
+        c.fill();
+        rect(c, ox + 9, 4, 2, 2, "#04130d");
+      }
+    },
+    [
+      { name: "open", x: 0, y: 0, w: 20, h: 20 },
+      { name: "shut", x: 20, y: 0, w: 20, h: 20 },
+    ]
+  );
+  /* The ? packet (a bonus "fruit"). */
+  canvasTexture(scene, "sm-q", 18, 18, (c) => {
+    rect(c, 0, 0, 18, 18, "#ffb84d");
+    rect(c, 2, 2, 14, 14, "#3a2400");
+    rect(c, 6, 4, 6, 2, "#ffb84d");
+    rect(c, 10, 6, 2, 3, "#ffb84d");
+    rect(c, 8, 9, 2, 2, "#ffb84d");
+    rect(c, 8, 13, 2, 2, "#ffb84d");
+  });
+  /* An answer packet (the letter sits on top). */
+  canvasTexture(scene, "sm-letter", 18, 18, (c) => {
+    rect(c, 0, 0, 18, 18, "#00c9ff");
+    rect(c, 2, 2, 14, 14, "#08202e");
+  });
+
   // ghost: 2 wobble frames
   canvasTexture(
     scene,

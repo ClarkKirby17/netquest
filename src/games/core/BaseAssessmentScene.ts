@@ -30,15 +30,25 @@ export abstract class BaseAssessmentScene extends Phaser.Scene {
 
     for (const d of this.cfg.done) {
       this.countFinished(d.correct);
+      this.doneAnchors.add(d.anchor);
       this.onMarkDone(d.anchor, d.correct, false);
     }
+    this.nextDueMs = this.pacing.first;
     this.threatLevel = Math.floor(this.threat);
     this.events.on(Phaser.Scenes.Events.UPDATE, this.tickThreat, this);
 
     this.unsubs.push(
       this.bridge.on("mark-done", ({ anchor, correct }) => {
         this.countFinished(correct);
+        this.doneAnchors.add(anchor);
+        this.closingAnchors.delete(anchor);
+        this.dueSinceMs = -1;
+        this.nextDueMs = this.playMs + this.pacing.every;
         this.onMarkDone(anchor, correct, true);
+        if (this.timed && this.allAnswered) {
+          this.finalAtMs = this.playMs + 20_000;
+          this.onAllAnswered();
+        }
       }),
       this.bridge.on("set-input", ({ enabled }) => this.setInputEnabled(enabled)),
       this.bridge.on("set-ready", ({ ready }) => {
@@ -52,6 +62,7 @@ export abstract class BaseAssessmentScene extends Phaser.Scene {
         this.answerPending = false;
         /* Over: no more picks for this question, even while its objects fade out. */
         if (r.final && !r.failed && this.worldQuestion?.anchor === r.anchor) this.worldQuestion = null;
+        if (r.final && !r.failed) this.closingAnchors.add(r.anchor); // over; mark-done follows
         if (!r.failed && !r.correct) this.wrongCount += 0.25;
         if (!r.failed) this.onAnswerResult(r);
       }),
@@ -83,6 +94,87 @@ export abstract class BaseAssessmentScene extends Phaser.Scene {
   private playMs = 0;
   private threatLevel = 0;
 
+  /* ── timed questions (games with timedQuestions) ──
+     The game plays at its own pace; a question becomes due after a stretch
+     of play time (the "pacing" setting). The scene shows it as an item the
+     player grabs when ready (`dueAnchor`); if it's ignored for 20 s it opens
+     by itself. After the last answer: a 20 s final stretch, then "complete". */
+  /** Set true in a scene that uses timed questions. */
+  protected timed = false;
+  private doneAnchors = new Set<string>();
+  /* answered (final verdict in), waiting for mark-done: not due again */
+  private closingAnchors = new Set<string>();
+  private nextDueMs = 45_000;
+  private dueSinceMs = -1;
+  private autoAskAt = 0;
+  private finalAtMs = -1;
+
+  protected get pacing() {
+    const p = String(this.cfg.settings.pacing ?? "normal");
+    return p === "relaxed" ? { first: 60_000, every: 90_000 } : p === "intense" ? { first: 30_000, every: 40_000 } : { first: 45_000, every: 60_000 };
+  }
+
+  /** Anchors in question order (anchor-1, anchor-2, …). */
+  protected get questionOrder() {
+    return [...this.cfg.slots]
+      .sort((a, b) => Number(a.anchor.split("-").pop()) - Number(b.anchor.split("-").pop()))
+      .map((s) => s.anchor);
+  }
+
+  protected isAnswered(anchor: string) {
+    return this.doneAnchors.has(anchor);
+  }
+
+  protected get answeredCount() {
+    return this.doneAnchors.size;
+  }
+
+  protected get allAnswered() {
+    return this.questionOrder.every((a) => this.doneAnchors.has(a));
+  }
+
+  /** The question that's due now (show its item), or null. */
+  protected get dueAnchor(): string | null {
+    if (!this.timed || this.worldQuestion || this.closingAnchors.size || this.playMs < this.nextDueMs) return null;
+    return this.questionOrder.find((a) => !this.doneAnchors.has(a)) ?? null;
+  }
+
+  /** Seconds until the next question is due (for HUD lines). */
+  protected get secondsToQuestion() {
+    return Math.max(0, Math.ceil((this.nextDueMs - this.playMs) / 1000));
+  }
+
+  /** The last question is done: the final stretch begins (show something). */
+  protected onAllAnswered(): void {}
+
+  private tickPacing(time: number) {
+    if (!this.timed) return;
+    if (this.finalAtMs >= 0) {
+      if (this.playMs >= this.finalAtMs) {
+        this.finalAtMs = -1;
+        this.reachGoal();
+      }
+      return;
+    }
+    const due = this.dueAnchor;
+    if (!due) {
+      this.dueSinceMs = -1;
+      return;
+    }
+    if (this.dueSinceMs < 0) this.dueSinceMs = this.playMs;
+    /* ignored for 20 s: it opens by itself (again every few seconds if refused) */
+    if (this.playMs - this.dueSinceMs > 20_000 && time >= this.autoAskAt) {
+      this.autoAskAt = time + 3000;
+      this.requestQuestion(due);
+    }
+  }
+
+  /** Seconds left before a due question opens by itself (null if none is due). */
+  protected get autoOpenIn(): number | null {
+    if (this.dueSinceMs < 0 || !this.dueAnchor) return null;
+    return Math.max(0, Math.ceil((20_000 - (this.playMs - this.dueSinceMs)) / 1000));
+  }
+
   /** easy | medium | hard ("normal" counts as medium). */
   protected get difficulty(): "easy" | "medium" | "hard" {
     const d = String(this.cfg.settings.difficulty ?? "easy");
@@ -105,9 +197,10 @@ export abstract class BaseAssessmentScene extends Phaser.Scene {
     if (!correct) this.wrongCount += 0.5;
   }
 
-  private tickThreat(_time: number, delta: number) {
+  private tickThreat(time: number, delta: number) {
     if (!this.ready || !this.inputOn) return;
     this.playMs += Math.min(delta, 100);
+    this.tickPacing(time);
     const level = Math.floor(this.threat);
     if (level > this.threatLevel) {
       this.threatLevel = level;

@@ -6,14 +6,22 @@ import { burst, HEX } from "../../core/art";
 /* ══════════════════════════════════════════════════════════════
    BOTNET BOSS
 
-   A boss fight in phases, one question per phase. Move in the lower
-   third and auto-fire to wear down the command server's firewall
-   while dodging its ping floods (the patterns change every phase).
-   When the firewall breaks, the boss raises lettered shields, one per
-   answer, and auto-fire stops: aim and press Space to shoot one.
-   The right shield lets a critical hit through; a wrong one bursts
-   and the boss fires back. The pick goes to the server, which grades
-   it; the game never knows which shield is right.
+   A shoot-'em-up in cycles. Each cycle: a swarm of infected drones
+   flies in and takes formation (some dive at you), then an elite
+   drone, then the botnet's command server itself, whose attack pattern
+   changes every cycle (ring, aimed spread, spiral, wall with a gap,
+   homing pings, lasers; later two at once). Break its firewall and
+   the next, harder cycle begins. Move in the lower band; you fire on
+   your own.
+
+   Questions don't interrupt the fight. Every minute or so of play
+   (the pacing setting) a ? capsule floats into your band: fly into it
+   when you're ready (it opens by itself after ~20 s). The fight
+   freezes, lettered shields appear: aim and press Space to shoot one
+   (auto-fire stops, so nothing gets picked by accident). The right
+   shield sends a critical hit through everything on screen; a wrong
+   one bursts and the botnet fires back. The pick goes to the server.
+   After the last question: a final boss, then the run ends.
    ══════════════════════════════════════════════════════════════ */
 
 const W = 480;
@@ -23,45 +31,59 @@ const SHIELD_Y = 225; // clear of the question banner at the top
 const ZONE_TOP = H - 150; // the player moves in the lower band
 const ZONE_BOTTOM = H - 26;
 const DIFF = {
-  easy: { every: 1600, speed: 105, chip: 4 },
-  medium: { every: 1250, speed: 130, chip: 3.2 },
-  hard: { every: 950, speed: 155, chip: 2.6 },
+  easy: { every: 1600, speed: 105, chip: 4, swarm: 6 },
+  medium: { every: 1250, speed: 130, chip: 3.2, swarm: 8 },
+  hard: { every: 950, speed: 155, chip: 2.6, swarm: 10 },
 } as const;
 
 type Ping = { img: Phaser.GameObjects.Image; vx: number; vy: number; homing: number };
 type Laser = { x: number; fireAt: number; endAt: number; warn: Phaser.GameObjects.Rectangle; beam: Phaser.GameObjects.Rectangle | null };
-type Drone = { img: Phaser.GameObjects.Image; hp: number; t: number; fireAt: number; lane: number };
-/* Attack patterns, unlocked one per phase; later phases mix two. */
+/* Swarm drones: fly in along a curve to a formation slot, then hover; some dive. */
+type Minion = {
+  img: Phaser.GameObjects.Image;
+  hp: number;
+  slotX: number;
+  slotY: number;
+  t: number;
+  enter: { x0: number; y0: number; until: number; start: number };
+  dive: { t: number; x0: number; y0: number } | null;
+  fireAt: number;
+};
 const PATTERNS = ["ring", "aimed", "spiral", "wall", "homing", "laser"] as const;
 type Pattern = (typeof PATTERNS)[number];
 type Shot = { img: Phaser.GameObjects.Image; aimed: boolean };
 type Shield = { choiceId: number; img: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; baseX: number; alive: boolean };
+type Stage = "swarm" | "elite" | "boss" | "break";
 
 export class BossScene extends BaseAssessmentScene {
   private ship!: Phaser.GameObjects.Image;
   private boss!: Phaser.GameObjects.Image;
   private bossBar!: Phaser.GameObjects.Rectangle;
   private bossBarBack!: Phaser.GameObjects.Rectangle;
+  private elite: { img: Phaser.GameObjects.Image; hp: number; max: number; fireAt: number } | null = null;
   private shots: Shot[] = [];
   private pings: Ping[] = [];
   private shields: Shield[] = [];
   private lasers: Laser[] = [];
-  private drones: Drone[] = [];
+  private minions: Minion[] = [];
+  private toSpawn = 0;
+  private swarmIdx = 0;
+  private spawnAt = 0;
+  private diveAt = 0;
+  private capsule: { img: Phaser.GameObjects.Image; anchor: string; askedAt: number; baseX: number } | null = null;
+  private stage: Stage = "break";
+  private cycle = 0;
   private streamUntil = 0;
   private streamAt = 0;
   private raging = false;
-  private order: string[] = [];
-  private done = new Set<string>();
-  private phase = 0; // index into order of the current phase
   private firewall = 100;
   private fireAt = 0;
   private attackAt = 0;
   private spiral = 0;
-  private askedAt = -99999;
   private invulnUntil = 0;
   private armor = 3; // module runs: no lives, armor that recharges
   private t = 0;
-  private defeated = false;
+  private hudAt = 0;
   private diff: (typeof DIFF)[keyof typeof DIFF] = DIFF.easy;
   private stars!: Phaser.GameObjects.TileSprite;
 
@@ -70,10 +92,8 @@ export class BossScene extends BaseAssessmentScene {
   }
 
   create() {
-    this.diff = DIFF[String(this.cfg.settings.difficulty ?? "easy") as keyof typeof DIFF] ?? DIFF.easy;
-    this.order = [...this.cfg.slots]
-      .sort((a, b) => Number(a.anchor.split("-")[1]) - Number(b.anchor.split("-")[1]))
-      .map((s) => s.anchor);
+    this.timed = true;
+    this.diff = DIFF[this.difficulty];
 
     const g = this.make.graphics({ x: 0, y: 0 }, false);
     g.fillStyle(0x05030a).fillRect(0, 0, 96, 96);
@@ -85,18 +105,17 @@ export class BossScene extends BaseAssessmentScene {
     this.add.rectangle(W - 1, 0, 2, H, 0x3e1322).setOrigin(0, 0).setDepth(-5);
     this.add.rectangle(0, ZONE_TOP - 6, W, 1, 0x00c9ff, 0.18).setOrigin(0, 0).setDepth(-5);
 
-    this.boss = this.add.image(W / 2, BOSS_Y, "bb-boss").setDepth(5);
-    this.bossBarBack = this.add.rectangle(W / 2, BOSS_Y + 46, 120, 6, 0x1a0710).setDepth(6);
-    this.bossBar = this.add.rectangle(W / 2 - 60, BOSS_Y + 46, 120, 6, 0xff4d6d).setOrigin(0, 0.5).setDepth(7);
+    this.boss = this.add.image(W / 2, -80, "bb-boss").setDepth(5).setAlpha(0);
+    this.bossBarBack = this.add.rectangle(W / 2, BOSS_Y + 46, 120, 6, 0x1a0710).setDepth(6).setVisible(false);
+    this.bossBar = this.add.rectangle(W / 2 - 60, BOSS_Y + 46, 120, 6, 0xff4d6d).setOrigin(0, 0.5).setDepth(7).setVisible(false);
     this.ship = this.add.image(W / 2, ZONE_BOTTOM - 20, "bb-ship").setDepth(10);
 
     this.fit();
     this.scale.on("resize", this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off("resize", this.onResize, this));
 
-    this.connect(); // replays finished phases into this.done
-    this.phase = this.order.findIndex((a) => !this.done.has(a));
-    if (this.phase < 0) this.phase = this.order.length;
+    this.connect();
+    this.time.delayedCall(1200, () => this.startSwarm());
     this.hud();
   }
 
@@ -111,24 +130,130 @@ export class BossScene extends BaseAssessmentScene {
     this.fit();
   }
 
-  private get anchor() {
-    return this.order[this.phase] ?? null;
+  private hud() {
+    const n = this.questionOrder.length;
+    const armor = this.hasLives ? "" : ` · armor ${"●".repeat(this.armor)}${"○".repeat(3 - this.armor)}`;
+    const stage =
+      this.stage === "swarm"
+        ? `swarm ${this.minions.length + this.toSpawn}`
+        : this.stage === "elite"
+          ? "elite drone"
+          : this.stage === "boss"
+            ? `boss firewall ${Math.ceil(this.firewall)}%`
+            : "incoming…";
+    const auto = this.autoOpenIn;
+    const q = this.worldQuestion
+      ? "shoot the right shield (Space)"
+      : this.allAnswered
+        ? "final boss!"
+        : this.capsule
+          ? `? capsule: fly into it${auto !== null ? ` (${auto}s)` : ""}`
+          : `next question in ${this.secondsToQuestion}s`;
+    this.setStatus(`Cycle ${this.cycle + 1} · ${stage} · questions ${this.answeredCount}/${n} · ${q} · threat ${Math.floor(this.threat)}${armor}`);
+    this.bossBar.width = 120 * (this.firewall / 100);
   }
 
-  private hud() {
-    const n = this.order.length;
-    const p = Math.min(this.phase + 1, n);
-    const armor = this.hasLives ? "" : ` · armor ${"●".repeat(this.armor)}${"○".repeat(3 - this.armor)}`;
-    this.setStatus(this.defeated ? "Botnet down!" : `Phase ${p}/${n} · firewall ${Math.ceil(this.firewall)}% · threat ${Math.floor(this.threat)}${armor}`);
-    this.bossBar.width = 120 * (this.firewall / 100);
+  /* ───────────────────────────── stages ───────────────────────────── */
+
+  private startSwarm() {
+    this.stage = "swarm";
+    this.swarmIdx = 0;
+    this.toSpawn = this.diff.swarm + this.cycle * 2 + Math.floor(this.threat * 1.5);
+    this.spawnAt = this.time.now + 300;
+    this.diveAt = this.time.now + 4000;
+    this.floatText(`Cycle ${this.cycle + 1}: the swarm`, "#ffd9a0", BOSS_Y + 90);
+    this.hud();
+  }
+
+  private spawnMinion() {
+    const cols = 6;
+    const slot = this.swarmIdx++ % 18;
+    const slotX = 70 + (slot % cols) * ((W - 140) / (cols - 1));
+    const slotY = 95 + Math.floor(slot / cols) * 34;
+    const fromLeft = Math.random() < 0.5;
+    const img = this.add.image(fromLeft ? -20 : W + 20, Phaser.Math.Between(40, 140), "bb-drone").setDepth(8);
+    const now = this.time.now;
+    this.minions.push({ img, hp: 2, slotX, slotY, t: Math.random() * 6, enter: { x0: img.x, y0: img.y, start: now, until: now + 1300 }, dive: null, fireAt: now + Phaser.Math.Between(1500, 3500) });
+  }
+
+  private startElite() {
+    this.stage = "elite";
+    const max = 22 + this.cycle * 8 + Math.round(this.threat * 3);
+    const img = this.add.image(W / 2, -40, "bb-drone").setScale(2.4).setTint(0xffb0c0).setDepth(8);
+    this.tweens.add({ targets: img, y: 110, duration: 900, ease: "Quad.easeOut" });
+    this.elite = { img, hp: max, max, fireAt: this.time.now + 1500 };
+    this.floatText("Elite drone!", "#ff8aa0", BOSS_Y + 90);
+    this.hud();
+  }
+
+  private startBoss() {
+    this.stage = "boss";
+    this.firewall = 100;
+    this.raging = false;
+    this.boss.clearTint().setAlpha(1).setPosition(W / 2, -80);
+    this.tweens.add({ targets: this.boss, y: BOSS_Y, duration: 1200, ease: "Quad.easeOut" });
+    this.bossBar.setVisible(true);
+    this.bossBarBack.setVisible(true);
+    this.attackAt = this.time.now + 2000;
+    this.floatText(this.allAnswered ? "FINAL BOSS: the command server" : "The command server!", "#ff4d6d", BOSS_Y + 90);
+    this.hud();
+  }
+
+  private bossDown() {
+    this.stage = "break";
+    this.clearHazards();
+    this.sfx("explode");
+    this.time.addEvent({ delay: 120, repeat: 10, callback: () => burst(this, this.boss.x + Phaser.Math.Between(-40, 40), this.boss.y + Phaser.Math.Between(-30, 30), HEX.warn, 14) });
+    this.tweens.add({ targets: this.boss, alpha: 0, duration: 1200, delay: 500 });
+    this.bossBar.setVisible(false);
+    this.bossBarBack.setVisible(false);
+    this.floatText("Server down! The botnet regroups…", "#00f5a0", BOSS_Y + 90);
+    this.cycle += 1;
+    this.time.delayedCall(3500, () => this.startSwarm());
+    this.hud();
+  }
+
+  /** Last question answered: straight to a final boss. */
+  protected onAllAnswered() {
+    if (this.stage !== "boss") {
+      for (const m of this.minions) m.img.destroy();
+      this.minions = [];
+      this.toSpawn = 0;
+      this.elite?.img.destroy();
+      this.elite = null;
+      this.time.delayedCall(600, () => this.startBoss());
+    }
+    this.hud();
   }
 
   /* ─────────────────────────── answering ─────────────────────────── */
 
+  private showCapsule(anchor: string) {
+    const baseX = Phaser.Math.Between(60, W - 60);
+    const img = this.add.image(baseX, ZONE_TOP + 40, "bb-q").setDepth(9);
+    this.tweens.add({ targets: img, scale: { from: 0.85, to: 1.15 }, duration: 400, yoyo: true, repeat: -1 });
+    this.capsule = { img, anchor, askedAt: -99999, baseX };
+    this.floatText("A ? capsule: fly into it when you're ready", "#ffd166");
+  }
+
+  private clearCapsule() {
+    if (!this.capsule) return;
+    this.tweens.killTweensOf(this.capsule.img);
+    this.capsule.img.destroy();
+    this.capsule = null;
+  }
+
   protected onWorldQuestion(q: WorldQuestion) {
+    const from = this.capsule ? { x: this.capsule.img.x, y: this.capsule.img.y } : { x: W / 2, y: 40 };
+    this.clearCapsule();
     for (const p of this.pings) p.img.destroy();
     this.pings = [];
-    this.clearHazards();
+    for (const l of this.lasers) {
+      l.warn.destroy();
+      l.beam?.destroy();
+    }
+    this.lasers = [];
+    this.streamUntil = 0;
     for (const s of this.shots) s.img.destroy(); // nothing already in the air can pick a shield
     this.shots = [];
     this.clearShields();
@@ -137,7 +262,7 @@ export class BossScene extends BaseAssessmentScene {
     const x0 = W / 2 - (gap * (n - 1)) / 2;
     q.choices.forEach((c, i) => {
       const baseX = x0 + i * gap;
-      const img = this.add.image(this.boss.x, this.boss.y, "bb-shield").setDepth(8).setScale(0.3).setAlpha(0);
+      const img = this.add.image(from.x, from.y, "bb-shield").setDepth(8).setScale(0.3).setAlpha(0);
       const label = this.add
         .text(baseX, SHIELD_Y, c.letter, { fontFamily: "monospace", fontSize: "20px", color: "#e8f4ff", fontStyle: "bold" })
         .setOrigin(0.5)
@@ -149,30 +274,42 @@ export class BossScene extends BaseAssessmentScene {
       this.shields.push({ choiceId: c.id, img, label, baseX, alive: true });
     });
     this.floatText("SHIELDS UP: aim, then press Space", "#7fe4ff");
+    this.hud();
   }
 
   protected onAnswerResult(r: WorldAnswerResult) {
-    if (r.final) this.askedAt = Number.POSITIVE_INFINITY; // wait for mark-done; don't ask again
     const picked = this.shields.find((s) => s.choiceId === r.choiceId);
     if (r.correct) {
-      /* Critical hit: a beam through the right shield into the server. */
-      const beam = this.add.rectangle(this.ship.x, (this.ship.y + this.boss.y) / 2, 6, this.ship.y - this.boss.y, 0x7dffd0).setDepth(12);
-      this.tweens.add({ targets: beam, alpha: 0, scaleX: 3, duration: 500, onComplete: () => beam.destroy() });
-      this.boss.setTint(0xffffff);
-      this.time.delayedCall(160, () => this.boss.clearTint());
-      burst(this, this.boss.x, this.boss.y, HEX.signal, 36);
+      /* Critical hit: a beam through everything on screen. */
+      const beam = this.add.rectangle(this.ship.x, this.ship.y / 2, 8, this.ship.y, 0x7dffd0).setDepth(12);
+      this.tweens.add({ targets: beam, alpha: 0, scaleX: 4, duration: 500, onComplete: () => beam.destroy() });
+      for (const m of this.minions) burst(this, m.img.x, m.img.y, HEX.signal, 8);
+      for (const m of this.minions) m.img.destroy();
+      this.minions = [];
+      if (this.elite) {
+        this.elite.hp = Math.max(1, Math.round(this.elite.hp * 0.4));
+        burst(this, this.elite.img.x, this.elite.img.y, HEX.signal, 24);
+      }
+      if (this.stage === "boss") {
+        this.firewall = Math.max(1, this.firewall - 40);
+        this.boss.setTint(0xffffff);
+        this.time.delayedCall(160, () => this.boss.clearTint());
+        burst(this, this.boss.x, this.boss.y, HEX.signal, 36);
+      }
       this.cameras.main.shake(260, 0.012);
       this.sfx("explode");
       this.floatText("CRITICAL HIT!", "#00f5a0");
       for (const s of this.shields) this.popShield(s, s === picked ? HEX.signal : HEX.wire);
+      this.hud();
       return;
     }
     if (picked) {
       burst(this, picked.img.x, picked.img.y, HEX.alert, 20);
       this.popShield(picked, HEX.alert);
     }
-    /* Counterattack: a ring of pings from the server. */
-    this.ring(14, this.diff.speed * 0.9, this.t);
+    /* Counterattack: a ring of pings. */
+    const src = this.stage === "boss" ? this.boss : this.elite?.img;
+    this.ring(14, this.diff.speed * 0.9, this.t, src?.x ?? W / 2, (src?.y ?? 60) + 20);
     this.floatText(r.final ? "The shields held" : "Wrong shield! Counterattack", "#ff8aa0");
     if (r.final) {
       for (const s of this.shields) {
@@ -187,6 +324,7 @@ export class BossScene extends BaseAssessmentScene {
 
   protected onQuestionClosed() {
     this.clearShields();
+    this.hud();
   }
 
   private popShield(s: Shield, tint: number) {
@@ -205,26 +343,14 @@ export class BossScene extends BaseAssessmentScene {
     this.shields = [];
   }
 
-  protected onMarkDone(anchor: string, correct: boolean, animate: boolean) {
-    this.done.add(anchor);
+  protected onMarkDone(anchor: string, _correct: boolean, animate: boolean) {
     if (!animate) return; // replay on resume
-    if (anchor !== this.anchor) return;
-    this.phase += 1;
-    this.firewall = 100;
-    this.askedAt = -99999;
-    this.raging = false;
-    this.boss.clearTint();
-    this.clearHazards();
-    if (this.anchor) this.time.delayedCall(1500, () => this.deployDrones());
-    if (!this.anchor) {
-      /* Last phase: the server goes down. */
-      this.defeated = true;
-      this.time.addEvent({ delay: 120, repeat: 10, callback: () => burst(this, this.boss.x + Phaser.Math.Between(-40, 40), this.boss.y + Phaser.Math.Between(-30, 30), HEX.warn, 14) });
-      this.tweens.add({ targets: [this.boss, this.bossBar, this.bossBarBack], alpha: 0, duration: 1400, delay: 600 });
-      this.floatText("BOTNET DOWN!", "#00f5a0");
-    } else {
-      this.floatText(correct ? `Phase ${this.phase + 1}: it's angrier now` : `Phase ${this.phase + 1}`, "#ffd9a0");
-    }
+    if (this.capsule?.anchor === anchor) this.clearCapsule();
+    this.hud();
+  }
+
+  protected onThreatUp(level: number) {
+    if (level >= 2) this.floatText(`Threat level ${level}`, "#ffb84d", BOSS_Y + 110);
     this.hud();
   }
 
@@ -245,13 +371,13 @@ export class BossScene extends BaseAssessmentScene {
     this.pings.push({ img, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, homing });
   }
 
-  private ring(n: number, speed: number, offset: number) {
-    for (let i = 0; i < n; i++) this.fire(offset + (i / n) * Math.PI * 2, speed);
+  private ring(n: number, speed: number, offset: number, x = this.boss.x, y = this.boss.y + 20) {
+    for (let i = 0; i < n; i++) this.fire(offset + (i / n) * Math.PI * 2, speed, 0, x, y);
   }
 
-  /** Which patterns this phase uses: a new one each phase, two at once later on. */
+  /** The boss's patterns this cycle: a new one each cycle, two at once later on. */
   private patterns(): Pattern[] {
-    const p = this.phase;
+    const p = this.cycle;
     if (p < PATTERNS.length) return [PATTERNS[p]];
     const a = PATTERNS[p % PATTERNS.length];
     const b = PATTERNS[(p * 7 + 3) % PATTERNS.length];
@@ -280,7 +406,6 @@ export class BossScene extends BaseAssessmentScene {
           this.streamUntil = time + 1400 + th * 100;
           break;
         case "wall": {
-          /* a row of pings with one gap to slip through */
           const slots = Math.floor(W / 26);
           const gapAt = Phaser.Math.Between(1, slots - 4);
           const gap = th >= 6 ? 2 : 3;
@@ -293,7 +418,6 @@ export class BossScene extends BaseAssessmentScene {
           break;
         }
         case "laser": {
-          /* a telegraphed beam where you are now (two later on) */
           const xs = th >= 5 ? [this.ship.x, Phaser.Math.Between(30, W - 30)] : [this.ship.x];
           for (const x of xs) {
             const warn = this.add.rectangle(x, H / 2 + 60, 2, H, 0xff4d6d, 0.5).setDepth(6);
@@ -306,31 +430,13 @@ export class BossScene extends BaseAssessmentScene {
     }
   }
 
-  /** The botnet's drones: they strafe the middle band and shoot at you (threat 3+). */
-  private deployDrones() {
-    if (!this.anchor || this.defeated || this.worldQuestion) return;
-    const n = this.threat >= 3 ? 1 + Math.floor((this.threat - 3) / 3) : 0;
-    for (let i = 0; i < Math.min(3, n); i++) {
-      const img = this.add.image(this.boss.x, this.boss.y, "bb-drone").setDepth(8);
-      this.drones.push({ img, hp: 3, t: i * 2, fireAt: this.time.now + 1500 + i * 500, lane: 150 + i * 40 });
-    }
-    if (n > 0) this.floatText(n > 1 ? "Drones deployed!" : "Drone deployed!", "#ff8aa0", BOSS_Y + 70);
-  }
-
   private clearHazards() {
     for (const l of this.lasers) {
       l.warn.destroy();
       l.beam?.destroy();
     }
     this.lasers = [];
-    for (const d of this.drones) d.img.destroy();
-    this.drones = [];
     this.streamUntil = 0;
-  }
-
-  protected onThreatUp(level: number) {
-    if (level >= 2 && !this.defeated) this.floatText(`Threat level ${level}`, "#ffb84d", BOSS_Y + 90);
-    this.hud();
   }
 
   /* ───────────────────────────── loop ───────────────────────────── */
@@ -349,45 +455,39 @@ export class BossScene extends BaseAssessmentScene {
     this.ship.setAngle(mv.x * 10);
     this.ship.setAlpha(time < this.invulnUntil ? (Math.floor(time / 90) % 2 ? 0.35 : 1) : 1);
 
-    /* the boss drifts side to side */
-    if (!this.defeated) {
-      this.boss.x = W / 2 + Math.sin(this.t * 0.7) * 120;
-      this.bossBarBack.x = this.boss.x;
-      this.bossBar.x = this.boss.x - 60;
-    }
-
     const shieldsOut = this.shields.some((s) => s.alive);
-    const asking = Boolean(this.worldQuestion) || shieldsOut;
+    const calm = Boolean(this.worldQuestion) || shieldsOut;
 
     /* firing: auto while fighting; one aimed shot per press while shields are up */
-    const fire = shieldsOut ? this.interactPressed() && time >= this.fireAt - 130 : !this.defeated && time >= this.fireAt;
+    const fire = shieldsOut ? this.interactPressed() && time >= this.fireAt - 130 : time >= this.fireAt;
     if (fire) {
       this.fireAt = time + 200;
       this.sfx("shoot");
       this.shots.push({ img: this.add.image(this.ship.x, this.ship.y - 16, "bb-shot").setDepth(9), aimed: shieldsOut });
     }
 
-    /* the boss attacks while its firewall holds */
-    if (!asking && !this.defeated && this.anchor && this.firewall > 0 && time >= this.attackAt) {
-      this.attackAt = time + Math.max(500, this.diff.every * (1 - this.threat * 0.05)) * (this.raging ? 0.7 : 1);
-      this.attack(time);
+    if (!calm) {
+      this.updateSwarm(time, dt);
+      this.updateElite(time, dt);
+      this.updateBoss(time);
     }
-    /* spiral stream */
-    if (!asking && time < this.streamUntil && time >= this.streamAt) {
-      this.streamAt = time + Math.max(55, 110 - this.threat * 5);
-      const arms = this.threat >= 6 ? 3 : 2;
-      for (let i = 0; i < arms; i++) this.fire(this.spiral + (i * Math.PI * 2) / arms, this.pingSpeed * 0.85);
-      this.spiral += 0.28;
-    }
-    this.updateHazards(time, dt, asking);
+    this.updateLasers(time);
 
-    /* firewall broken: call this phase's question (again after a pause if refused) */
-    if (!asking && this.anchor && this.firewall <= 0 && !this.done.has(this.anchor) && time - this.askedAt > 2500 && this.askedAt !== Number.POSITIVE_INFINITY) {
-      this.askedAt = time;
-      this.requestQuestion(this.anchor);
+    /* a question is due: the ? capsule floats in your band; fly into it */
+    const due = this.dueAnchor;
+    if (due && !this.capsule && !calm) this.showCapsule(due);
+    if (this.capsule) {
+      const c = this.capsule;
+      c.img.x = c.baseX + Math.sin(this.t * 0.9) * 50;
+      if (time - c.askedAt > 2500 && Math.abs(c.img.x - this.ship.x) < 22 && Math.abs(c.img.y - this.ship.y) < 22) {
+        c.askedAt = time;
+        burst(this, c.img.x, c.img.y, HEX.warn, 16);
+        this.sfx("power");
+        this.requestQuestion(c.anchor);
+      }
     }
 
-    /* the shields bob in front of the server */
+    /* the shields bob in front of you */
     for (const [i, s] of this.shields.entries()) {
       if (!s.alive || this.tweens.isTweening(s.img)) continue;
       s.img.x = s.baseX + Math.sin(this.t * 1.2 + i) * 10;
@@ -395,14 +495,127 @@ export class BossScene extends BaseAssessmentScene {
       s.label.setPosition(s.img.x, s.img.y);
     }
 
-    /* shots */
+    this.updateShots(dt, calm);
+    this.updatePings(time, dt, calm);
+
+    if (time - this.hudAt > 500) {
+      this.hudAt = time;
+      this.hud();
+    }
+  }
+
+  private updateSwarm(time: number, dt: number) {
+    if (this.stage !== "swarm") return;
+    const th = this.threat;
+    /* fly in, a few at a time */
+    if (this.toSpawn > 0 && time >= this.spawnAt && this.minions.length < 8 + Math.floor(th)) {
+      this.toSpawn -= 1;
+      this.spawnMinion();
+      this.spawnAt = time + Math.max(250, 650 - th * 40);
+    }
+    /* now and then one dives at you (from threat 1) */
+    if (th >= 1 && time >= this.diveAt) {
+      this.diveAt = time + Math.max(1100, 3800 - th * 300);
+      const pool = this.minions.filter((m) => !m.dive && time > m.enter.until);
+      const m = pool[Phaser.Math.Between(0, Math.max(0, pool.length - 1))];
+      if (m) m.dive = { t: 0, x0: m.img.x, y0: m.img.y };
+    }
+    const speed = this.pingSpeed;
+    for (const m of this.minions) {
+      m.t += dt;
+      if (time < m.enter.until) {
+        /* entering along a curve */
+        const k = (time - m.enter.start) / (m.enter.until - m.enter.start);
+        const e = Phaser.Math.Easing.Sine.Out(k);
+        m.img.x = Phaser.Math.Linear(m.enter.x0, m.slotX, e) + Math.sin(k * Math.PI) * 40;
+        m.img.y = Phaser.Math.Linear(m.enter.y0, m.slotY, e);
+      } else if (m.dive) {
+        m.dive.t += dt;
+        m.img.y = m.dive.y0 + m.dive.t * (160 + th * 12);
+        m.img.x = m.dive.x0 + Math.sin(m.dive.t * 2.5) * 70 + (this.ship.x - m.dive.x0) * Math.min(1, m.dive.t * 0.6);
+        if (time >= this.invulnUntil && Math.abs(m.img.x - this.ship.x) < 16 && Math.abs(m.img.y - this.ship.y) < 14) {
+          m.hp = 0;
+          burst(this, m.img.x, m.img.y, HEX.alert, 10);
+          this.hitShip(time);
+        }
+        if (m.img.y > H + 20) {
+          /* back in from the top, to its slot */
+          m.dive = null;
+          m.enter = { x0: m.slotX, y0: -20, start: time, until: time + 900 };
+        }
+      } else {
+        m.img.x = m.slotX + Math.sin(this.t * 0.8) * 30;
+        m.img.y = m.slotY + Math.sin(m.t * 2) * 4;
+      }
+      /* they shoot at you */
+      if (!m.dive && time > m.enter.until && time >= m.fireAt) {
+        m.fireAt = time + Math.max(1400, 4200 - th * 280) * Phaser.Math.FloatBetween(0.7, 1.3);
+        const aim = Math.atan2(this.ship.y - m.img.y, this.ship.x - m.img.x) + Phaser.Math.FloatBetween(-0.15, 0.15);
+        this.fire(aim, speed * 0.9, 0, m.img.x, m.img.y + 8);
+      }
+    }
+    this.minions = this.minions.filter((m) => (m.hp > 0 ? true : (m.img.destroy(), false)));
+    if (!this.toSpawn && !this.minions.length) this.startElite();
+  }
+
+  private updateElite(time: number, dt: number) {
+    const e = this.elite;
+    if (this.stage !== "elite" || !e) return;
+    e.img.x = W / 2 + Math.sin(this.t * 0.9) * 160;
+    e.img.angle += dt * 20;
+    if (time >= e.fireAt && e.img.y > 80) {
+      const th = this.threat;
+      e.fireAt = time + Math.max(800, 1700 - th * 90);
+      const aim = Math.atan2(this.ship.y - e.img.y, this.ship.x - e.img.x);
+      if (Math.random() < 0.5) for (let i = -2; i <= 2; i++) this.fire(aim + i * 0.18, this.pingSpeed, 0, e.img.x, e.img.y + 16);
+      else this.ring(8 + Math.floor(th), this.pingSpeed * 0.85, this.t, e.img.x, e.img.y + 10);
+    }
+  }
+
+  private updateBoss(time: number) {
+    if (this.stage !== "boss") return;
+    this.boss.x = W / 2 + Math.sin(this.t * 0.7) * 120;
+    this.bossBarBack.x = this.boss.x;
+    this.bossBar.x = this.boss.x - 60;
+    if (this.firewall > 0 && time >= this.attackAt && this.boss.y >= BOSS_Y - 2) {
+      this.attackAt = time + Math.max(500, this.diff.every * (1 - this.threat * 0.05)) * (this.raging ? 0.7 : 1);
+      this.attack(time);
+    }
+    if (time < this.streamUntil && time >= this.streamAt) {
+      this.streamAt = time + Math.max(55, 110 - this.threat * 5);
+      const arms = this.threat >= 6 ? 3 : 2;
+      for (let i = 0; i < arms; i++) this.fire(this.spiral + (i * Math.PI * 2) / arms, this.pingSpeed * 0.85);
+      this.spiral += 0.28;
+    }
+  }
+
+  private updateLasers(time: number) {
+    for (const l of this.lasers) {
+      if (!l.beam && time >= l.fireAt) {
+        l.warn.setVisible(false);
+        l.beam = this.add.rectangle(l.x, H / 2 + 60, 16, H, 0xff4d6d, 0.85).setDepth(6);
+        this.sfx("alarm");
+        this.cameras.main.shake(120, 0.004);
+      }
+      if (l.beam && time < l.endAt && time >= this.invulnUntil && Math.abs(this.ship.x - l.x) < 14) this.hitShip(time);
+    }
+    this.lasers = this.lasers.filter((l) => {
+      if (time < l.endAt) return true;
+      l.warn.destroy();
+      l.beam?.destroy();
+      return false;
+    });
+  }
+
+  private updateShots(dt: number, calm: boolean) {
     for (const shot of this.shots) {
       shot.img.y -= 520 * dt;
       const sx = shot.img.x;
       const sy = shot.img.y;
       let hit = false;
       for (const s of this.shields) {
-        if (shot.aimed && s.alive && Math.abs(s.img.x - sx) < 22 && Math.abs(s.img.y - sy) < 18) {
+        /* only shields that have settled in place can be picked */
+        if (shot.aimed && s.alive && !this.tweens.isTweening(s.img) && Math.abs(s.img.x - sx) < 22 && Math.abs(s.img.y - sy) < 18) {
           hit = true;
           if (this.worldQuestion && this.pickAnswer(s.choiceId)) {
             s.img.setTint(0xffffff);
@@ -411,24 +624,39 @@ export class BossScene extends BaseAssessmentScene {
           break;
         }
       }
-      if (!hit && !asking) {
-        for (const d of this.drones) {
-          if (d.hp > 0 && Math.abs(d.img.x - sx) < 14 && Math.abs(d.img.y - sy) < 12) {
+      if (!hit && !calm) {
+        for (const m of this.minions) {
+          if (m.hp > 0 && Math.abs(m.img.x - sx) < 14 && Math.abs(m.img.y - sy) < 12) {
             hit = true;
-            d.hp -= 1;
-            d.img.setTintFill(0xffffff);
-            this.time.delayedCall(60, () => d.img.active && d.img.clearTint());
-            if (d.hp <= 0) {
+            m.hp -= 1;
+            if (m.hp > 0) {
+              this.sfx("hit");
+              m.img.setTintFill(0xffffff);
+              this.time.delayedCall(60, () => m.img.active && m.img.clearTint());
+            } else {
               this.sfx("explode");
-              burst(this, d.img.x, d.img.y, HEX.alert, 14);
-              d.img.destroy();
+              burst(this, m.img.x, m.img.y, HEX.alert, 12);
             }
             break;
           }
         }
-        this.drones = this.drones.filter((d) => d.hp > 0);
       }
-      if (!hit && !this.defeated && !asking && Math.abs(this.boss.x - sx) < 44 && Math.abs(this.boss.y - sy) < 34) {
+      const e = this.elite;
+      if (!hit && !calm && e && Math.abs(e.img.x - sx) < 26 && Math.abs(e.img.y - sy) < 20) {
+        hit = true;
+        e.hp -= 1;
+        this.sfx("hit");
+        e.img.setTintFill(0xffffff);
+        this.time.delayedCall(50, () => e.img.active && e.img.setTint(0xffb0c0));
+        if (e.hp <= 0) {
+          this.sfx("explode");
+          burst(this, e.img.x, e.img.y, HEX.alert, 30);
+          e.img.destroy();
+          this.elite = null;
+          this.time.delayedCall(900, () => this.startBoss());
+        }
+      }
+      if (!hit && !calm && this.stage === "boss" && Math.abs(this.boss.x - sx) < 44 && Math.abs(this.boss.y - sy) < 34) {
         hit = true;
         if (this.firewall > 0) {
           this.firewall = Math.max(0, this.firewall - this.diff.chip / (1 + this.threat * 0.04));
@@ -439,23 +667,19 @@ export class BossScene extends BaseAssessmentScene {
           }
           burst(this, sx, sy, HEX.alert, 4);
           this.sfx("hit");
-          if (this.firewall === 0) {
-            this.sfx("break");
-            this.floatText("Firewall down!", "#ffd9a0", BOSS_Y + 70);
-            this.boss.setTint(0x7fe4ff);
-            this.time.delayedCall(220, () => this.boss.clearTint());
-          }
+          if (this.firewall === 0) this.bossDown();
           this.hud();
         }
       }
       if (hit || sy < -20) shot.img.setData("dead", true);
     }
     this.shots = this.shots.filter((s) => (s.img.getData("dead") ? (s.img.destroy(), false) : true));
+  }
 
-    /* pings */
+  private updatePings(time: number, dt: number, calm: boolean) {
+    if (calm) return;
     for (const p of this.pings) {
       if (p.homing > 0) {
-        /* steer toward the ship for a while, with a limited turn */
         p.homing -= dt;
         const sp = Math.hypot(p.vx, p.vy);
         const cur = Math.atan2(p.vy, p.vx);
@@ -473,34 +697,6 @@ export class BossScene extends BaseAssessmentScene {
       } else if (p.img.x < -20 || p.img.x > W + 20 || p.img.y < -20 || p.img.y > H + 20) p.img.setData("dead", true);
     }
     this.pings = this.pings.filter((p) => (p.img.getData("dead") ? (p.img.destroy(), false) : true));
-  }
-
-  private updateHazards(time: number, dt: number, asking: boolean) {
-    for (const l of this.lasers) {
-      if (!l.beam && time >= l.fireAt) {
-        l.warn.setVisible(false);
-        l.beam = this.add.rectangle(l.x, H / 2 + 60, 16, H, 0xff4d6d, 0.85).setDepth(6);
-        this.sfx("alarm");
-        this.cameras.main.shake(120, 0.004);
-      }
-      if (l.beam && time < l.endAt && time >= this.invulnUntil && Math.abs(this.ship.x - l.x) < 14) this.hitShip(time);
-    }
-    this.lasers = this.lasers.filter((l) => {
-      if (time < l.endAt) return true;
-      l.warn.destroy();
-      l.beam?.destroy();
-      return false;
-    });
-    for (const d of this.drones) {
-      d.t += dt;
-      d.img.x = W / 2 + Math.sin(d.t * 0.9) * (W / 2 - 40);
-      d.img.y = d.lane + Math.sin(d.t * 1.8) * 25;
-      if (!asking && time >= d.fireAt) {
-        d.fireAt = time + Math.max(900, 2000 - this.threat * 100);
-        const aim = Math.atan2(this.ship.y - d.img.y, this.ship.x - d.img.x);
-        this.fire(aim, this.pingSpeed * 0.9, 0, d.img.x, d.img.y + 8);
-      }
-    }
   }
 
   private hitShip(time: number) {

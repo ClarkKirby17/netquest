@@ -80,6 +80,34 @@ export function makeTextures(scene: Phaser.Scene) {
     ]
   );
 
+  /* A flying drone (the "bird"): flaps toward the packet, 2 frames. */
+  canvasTexture(
+    scene,
+    "pr-drone",
+    64,
+    18,
+    (c) => {
+      const draw = (ox: number, up: boolean) => {
+        rect(c, ox + 10, 7, 14, 8, "#5b6f8f");
+        rect(c, ox + 6, 9, 4, 4, "#3a4a63");
+        rect(c, ox + 11, 9, 4, 3, PAL.alert);
+        rect(c, ox + 24, 10, 6, 2, "#3a4a63");
+        if (up) {
+          rect(c, ox + 12, 0, 10, 3, "#8fa3bb");
+          rect(c, ox + 16, 3, 2, 4, "#8fa3bb");
+        } else {
+          rect(c, ox + 4, 5, 26, 2, "#8fa3bb");
+        }
+      };
+      draw(0, true);
+      draw(32, false);
+    },
+    [
+      { name: "a", x: 0, y: 0, w: 32, h: 18 },
+      { name: "b", x: 32, y: 0, w: 32, h: 18 },
+    ]
+  );
+
   /* An answer packet on the wire: a bright envelope; its letter is a text on top. */
   canvasTexture(scene, "pr-token", 30, 24, (c) => {
     rect(c, 0, 2, 30, 20, "#0a6f8f");

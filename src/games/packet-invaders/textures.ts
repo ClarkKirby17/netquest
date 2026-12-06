@@ -93,4 +93,70 @@ export function makeTextures(scene: Phaser.Scene) {
   });
 
   canvasTexture(scene, "pi-star", 2, 2, (c) => rect(c, 0, 0, 2, 2, "#ffffff"));
+
+  /* ── Firewall Garden (lane defense) ── */
+  /* Bandwidth node: the "sunflower", makes bandwidth. */
+  canvasTexture(scene, "pi-node", 36, 36, (c) => {
+    rect(c, 14, 20, 8, 14, "#3a4a63");
+    rect(c, 6, 4, 24, 20, "#ffd166");
+    rect(c, 9, 7, 18, 14, "#b8860b");
+    for (let i = 0; i < 3; i++) rect(c, 11 + i * 5, 10, 3, 8, "#fff2c4");
+    rect(c, 8, 32, 20, 4, "#1c2636");
+  });
+  /* Antivirus turret: shoots bolts down its lane. */
+  canvasTexture(scene, "pi-turret", 36, 36, (c) => {
+    rect(c, 6, 14, 18, 18, "#0a6b4b");
+    rect(c, 8, 16, 14, 14, PAL.signal);
+    rect(c, 22, 19, 14, 6, "#7dffd0");
+    rect(c, 12, 20, 4, 4, "#04130d");
+    rect(c, 4, 32, 24, 4, "#1c2636");
+  });
+  /* Honeypot: shoots sticky bolts that slow malware. */
+  canvasTexture(scene, "pi-honey", 36, 36, (c) => {
+    rect(c, 6, 12, 20, 20, "#8a5a00");
+    rect(c, 8, 14, 16, 16, "#ffb84d");
+    rect(c, 24, 19, 12, 6, "#ffe0a8");
+    rect(c, 11, 18, 3, 3, "#3a2400");
+    rect(c, 17, 22, 3, 3, "#3a2400");
+    rect(c, 4, 32, 24, 4, "#1c2636");
+  });
+  /* Firewall block: a wall that soaks hits. */
+  canvasTexture(scene, "pi-wall", 36, 40, (c) => {
+    rect(c, 4, 0, 28, 40, "#7a1f33");
+    for (let y = 2; y < 38; y += 8) {
+      rect(c, 6, y, 11, 6, PAL.alert);
+      rect(c, 19, y, 11, 6, "#ff7a93");
+    }
+  });
+  /* Patch mine: arms after a while, then blows up what touches it. */
+  canvasTexture(scene, "pi-mine", 28, 16, (c) => {
+    rect(c, 2, 6, 24, 10, "#3a4a63");
+    rect(c, 6, 2, 16, 6, "#5b6f8f");
+    rect(c, 12, 0, 4, 3, PAL.alert);
+  });
+  canvasTexture(scene, "pi-bolt", 12, 4, (c) => {
+    rect(c, 0, 1, 12, 2, "#7dffd0");
+    rect(c, 8, 0, 4, 4, "#e8fff6");
+  });
+  canvasTexture(scene, "pi-sticky", 10, 6, (c) => {
+    rect(c, 1, 1, 8, 4, "#ffb84d");
+    rect(c, 3, 0, 4, 6, "#ffe0a8");
+  });
+  /* Ransomware: a locked padlock that eats defenses fast. */
+  canvasTexture(scene, "pi-ransom", 22, 22, (c) => {
+    rect(c, 6, 0, 10, 4, "#b38cff");
+    rect(c, 4, 2, 3, 8, "#b38cff");
+    rect(c, 15, 2, 3, 8, "#b38cff");
+    rect(c, 2, 9, 18, 13, "#7c3aed");
+    rect(c, 9, 13, 4, 5, "#1a0b33");
+  });
+  /* A server rack at the left edge of each lane (what you defend). */
+  canvasTexture(scene, "pi-server", 26, 40, (c) => {
+    rect(c, 0, 0, 26, 40, "#141c2a");
+    rect(c, 2, 2, 22, 36, "#222e42");
+    for (let y = 5; y < 36; y += 6) {
+      rect(c, 4, y, 12, 3, "#0b111b");
+      rect(c, 18, y, 3, 3, PAL.signal);
+    }
+  });
 }

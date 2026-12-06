@@ -18,12 +18,15 @@ import { extractChecks, passedCheckKeys } from "./lesson-checks/reader";
  * Each module's FINAL ASSESSMENT for this student, and whether it's passed.
  *
  *   published game assessment → the game must be passed
- *   no published game         → none: the lessons alone complete the module
+ *   no published game yet     → the module can't be completed yet, so the
+ *                               next module stays locked until a game is
+ *                               published for it and passed
  *
  * (Module quizzes were removed from NetQuest; game assessments replace them.)
- * A module the student already completed stays complete when a game is
- * added later (grandfathered). The module list, the reader's unlock check
- * and the completion check all use this, so they can never disagree.
+ * A module the student already completed stays complete (grandfathered),
+ * whether a game is added, unpublished or deleted later. The module list,
+ * the reader's unlock check and the completion check all use this, so they
+ * can never disagree.
  */
 export async function finalAssessments(userId: number, moduleIds: number[]) {
   const result = new Map<number, { kind: "game" | "none"; id?: number; passed: boolean }>();
@@ -35,7 +38,21 @@ export async function finalAssessments(userId: number, moduleIds: number[]) {
     .where(and(inArray(gameAssessments.moduleId, moduleIds), eq(gameAssessments.status, "published")));
 
   const gamePassed = new Set<number>();
-  const alreadyComplete = new Set<number>();
+  /* Modules this student already completed stay complete. */
+  const alreadyComplete = new Set<number>(
+    (
+      await db
+        .select({ id: moduleProgress.moduleId })
+        .from(moduleProgress)
+        .where(
+          and(
+            eq(moduleProgress.userId, userId),
+            eq(moduleProgress.completed, true),
+            inArray(moduleProgress.moduleId, moduleIds)
+          )
+        )
+    ).map((r) => r.id)
+  );
   if (games.length) {
     const passed = await db
       .select({ id: gameAssessmentProgress.assessmentId })
@@ -48,19 +65,6 @@ export async function finalAssessments(userId: number, moduleIds: number[]) {
         )
       );
     passed.forEach((r) => gamePassed.add(r.id));
-
-    const done = await db
-      .select({ id: moduleProgress.moduleId })
-      .from(moduleProgress)
-      .where(
-        and(
-          eq(moduleProgress.userId, userId),
-          eq(moduleProgress.completed, true),
-          /* Arcade games have no module; these are all module games, but the column allows null. */
-          inArray(moduleProgress.moduleId, games.map((g) => g.moduleId).filter((id): id is number => id !== null))
-        )
-      );
-    done.forEach((r) => alreadyComplete.add(r.id));
   }
 
   for (const m of moduleIds) {
@@ -69,7 +73,7 @@ export async function finalAssessments(userId: number, moduleIds: number[]) {
       m,
       game
         ? { kind: "game", id: game.id, passed: gamePassed.has(game.id) || alreadyComplete.has(m) }
-        : { kind: "none", passed: true }
+        : { kind: "none", passed: alreadyComplete.has(m) }
     );
   }
   return result;
@@ -141,11 +145,11 @@ export async function modulesForStudent(userId: number): Promise<ModuleCard[]> {
     const lessonsDone = inModule.filter((l) => doneSet.has(l.id)).length;
     const lessonsComplete = lessonCount > 0 && lessonsDone === lessonCount;
 
-    const final = finals.get(m.id) ?? { kind: "none" as const, passed: true };
+    const final = finals.get(m.id) ?? { kind: "none" as const, passed: false };
     const hasGame = final.kind === "game";
     const gamePassed = hasGame && final.passed;
 
-    /* Lessons alone finish a module only when it has no final assessment. */
+    /* Lessons + a passed game finish a module; no game yet = not finished. */
     const complete = lessonsComplete && final.passed;
 
     const state: ModuleState = complete
@@ -271,7 +275,7 @@ export async function readerContext(userId: number, lessonId: number) {
   let earlierAssessmentsPassed = true;
   if (earlierAllRead && earlierIds.length > 0) {
     const finals = await finalAssessments(userId, earlierIds);
-    earlierAssessmentsPassed = earlierIds.every((id) => finals.get(id)?.passed ?? true);
+    earlierAssessmentsPassed = earlierIds.every((id) => finals.get(id)?.passed ?? false);
   }
 
   /* The module is locked unless everything before it is done. */
@@ -423,10 +427,10 @@ async function checkModuleCompletion(userId: number, moduleId: number): Promise<
 
   if (Number(total) === 0 || rows.length < Number(total)) return false;
 
-  /* Lessons are done — the module completes once its game assessment
-     (if one is published) is passed. */
+  /* Lessons are done — the module completes once its published game
+     assessment is passed. No published game yet = not complete yet. */
   const final = (await finalAssessments(userId, [moduleId])).get(moduleId);
-  if (final && !final.passed) return false;
+  if (!final || !final.passed) return false;
 
   const existing = await db.query.moduleProgress.findFirst({
     where: and(eq(moduleProgress.userId, userId), eq(moduleProgress.moduleId, moduleId)),
@@ -478,4 +482,4 @@ export async function overallStats(userId: number) {
 /** Re-evaluate a module after a game pass (or unpublish), so completion + unlocking catch up. */
 export async function refreshModuleCompletion(userId: number, moduleId: number) {
   return checkModuleCompletion(userId, moduleId);
-}
+}

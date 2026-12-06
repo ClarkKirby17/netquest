@@ -15,7 +15,6 @@ import {
 import {
   answeredQuestionIds, assessmentForEditor, choiceRows, publishProblems, realSessionCount,
 } from "@/lib/game-assessments/admin";
-import { onAssessmentUnpublished } from "@/lib/game-assessments/completion";
 
 /* Admin and superadmin, same as the rest of the admin actions. Every
    action checks the role itself: a request can reach an action without
@@ -114,7 +113,9 @@ export async function updateDetails(formData: FormData) {
   const changesGame = d.game !== current.game;
 
   if ((movesModule || changesGame) && (await realSessionCount(id)) > 0) {
-    editor(id, "details", { error: "Students have already played this assessment, so its module and game can't change." });
+    editor(id, "details", {
+      error: "Students have already played this assessment, so its module and game can't change. To start over, delete it (that erases their attempts) and create a new one.",
+    });
   }
   if (movesModule) {
     const taken = await db.query.gameAssessments.findFirst({
@@ -143,8 +144,8 @@ export async function updateDetails(formData: FormData) {
     }
   });
 
-  /* Moving a published assessment away from a module frees students waiting on it there. */
-  if (movesModule && current.status === "published" && current.moduleId) await onAssessmentUnpublished(current.moduleId);
+  /* A module with no published game can't be completed, so moving a
+     game away never auto-completes the old module (see lib/learning.ts). */
 
   await audit(me, "game_assessment.updated", `${id} ${d.title}`);
   refresh(id);
@@ -261,18 +262,16 @@ export async function unpublishAssessment(formData: FormData) {
     .set({ status: "draft", updatedAt: new Date() })
     .where(eq(gameAssessments.id, id));
 
-  /* Only module games hold students back; arcade games free nobody. */
-  const r = a.moduleId ? await onAssessmentUnpublished(a.moduleId) : { checked: 0, completed: 0 };
   revalidatePath("/student/arcade");
 
-  await audit(me, "game_assessment.unpublished", `${id} ${a.title} freed:${r.completed}`);
+  await audit(me, "game_assessment.unpublished", `${id} ${a.title}`);
   refresh(id);
   revalidatePath("/student/modules");
   revalidatePath("/student");
 
   const fromList = formData.get("from") === "list";
-  const msg = r.completed
-    ? `Unpublished. ${r.completed} student(s) who had finished the lessons now have the module marked complete.`
+  const msg = a.moduleId
+    ? "Unpublished. It's a draft again: students can't complete this module (or unlock the next one) until a game is published for it."
     : "Unpublished. It's a draft again and hidden from students.";
   if (fromList) redirect(`${a.kind === "arcade" ? "/admin/arcade" : LIST}?saved=${encodeURIComponent(msg)}`);
   editor(id, (formData.get("tab") as Tab) || "details", { saved: msg });
@@ -293,23 +292,17 @@ export async function deleteAssessment(formData: FormData) {
     redirect(`${LIST}/${id}?tab=details&error=${encodeURIComponent('Type DELETE to confirm.')}`);
   }
 
-  if ((await realSessionCount(id)) > 0) {
-    redirect(
-      `${LIST}/${id}?tab=details&error=${encodeURIComponent(
-        "Students have attempts on this assessment, so it can't be deleted. Unpublish it instead."
-      )}`
-    );
-  }
-
+  /* Students' attempts go with it: sessions first (their answers and
+     interruptions cascade), then the assessment (questions, choices and
+     per-student progress cascade). XP and points already earned stay,
+     and modules students already completed stay complete. */
+  const attempts = await realSessionCount(id);
   await db.transaction(async (tx) => {
-    await tx.delete(gameSessions).where(eq(gameSessions.assessmentId, id)); // admin previews only
-    await tx.delete(gameAssessments).where(eq(gameAssessments.id, id)); // questions, choices, progress cascade
+    await tx.delete(gameSessions).where(eq(gameSessions.assessmentId, id));
+    await tx.delete(gameAssessments).where(eq(gameAssessments.id, id));
   });
 
-  /* If it was published, students who finished the lessons may now be complete. */
-  if (a.status === "published" && a.moduleId) await onAssessmentUnpublished(a.moduleId);
-
-  await audit(me, "game_assessment.deleted", `${id} ${a.title}`);
+  await audit(me, "game_assessment.deleted", `${id} ${a.title}${attempts ? ` (erased ${attempts} student session(s))` : ""}`);
   refresh();
   revalidatePath("/admin/arcade");
   redirect(`${a.kind === "arcade" ? "/admin/arcade" : LIST}?saved=${encodeURIComponent(`Deleted "${a.title}".`)}`);

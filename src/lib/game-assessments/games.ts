@@ -85,6 +85,9 @@ export type GameInfo = {
      become objects to shoot, catch or steer into. Matching and ordering
      questions still open the pop-up. */
   inWorldAnswers?: boolean;
+  /* Questions come on a play-time timer (see the "pacing" setting) instead
+     of at every wave/room; the run ends with a short final stretch. */
+  timedQuestions?: boolean;
 };
 
 const SPEED = {
@@ -97,6 +100,19 @@ const SPEED = {
     { value: "fast", label: "Fast" },
   ],
   default: "normal",
+} as const satisfies SettingField;
+
+const PACING = {
+  key: "pacing",
+  label: "Time between questions",
+  kind: "select",
+  options: [
+    { value: "relaxed", label: "Relaxed (~90 s of play)" },
+    { value: "normal", label: "Normal (~60 s)" },
+    { value: "intense", label: "Intense (~40 s)" },
+  ],
+  default: "normal",
+  help: "How much playing happens between questions. A question waits as an item in the game; students grab it when ready (it opens by itself after ~20 s).",
 } as const satisfies SettingField;
 
 const DIFFICULTY = {
@@ -212,41 +228,18 @@ export const GAMES: Record<AssessmentGame, GameInfo> = {
 
   "subnet-maze": {
     name: "Subnet Maze",
-    tagline: "Every door is a subnet problem.",
+    tagline: "Eat the packets, dodge the ghosts.",
     blurb:
-      "A top-down maze. Locked doors open with a correct answer; keys gate the exit.",
-    anchorNoun: "Door",
+      "Pac-Man style: eat every packet while four ghosts hunt you; firewall pellets turn them blue. Every minute or so a ? packet appears: eat it, then run into the packet with the right answer.",
+    anchorNoun: "Question",
     questionTypes: ALL_TYPES,
-    settings: [
-      {
-        key: "size",
-        label: "Maze size",
-        kind: "select",
-        options: [
-          { value: "small", label: "Small" },
-          { value: "medium", label: "Medium" },
-          { value: "large", label: "Large" },
-        ],
-        default: "medium",
-      },
-      { key: "keysRequired", label: "Keys required for the exit", kind: "number", min: 0, max: 10, default: 2 },
-      {
-        key: "ghost",
-        label: "Chasing ghost",
-        kind: "boolean",
-        default: true,
-        help: "Ghosts chase the player; each answered door scares them away. Being caught only sends the player back to the last opened door.",
-      },
-      { ...DIFFICULTY, help: "More ghosts, smarter and faster, as the run goes on. Never changes the pass mark." },
-      SPEED,
-    ],
-    anchors: (s) => {
-      const doors = s.size === "small" ? 6 : s.size === "large" ? 16 : 10;
-      return [...numbered("door", "Door", doors), ...numbered("key", "Key", 10)];
-    },
-    endsWhen: "goal",
-    playable: true, // Phase 7
+    settings: [{ ...DIFFICULTY, help: "Faster ghosts that leave the house sooner, shorter blue time. Never changes the pass mark." }, PACING, SPEED],
+    anchors: () => numbered("door", "Question", 20),
+    endsWhen: "all-answered",
+    playable: true,
     hasLives: true,
+    inWorldAnswers: true,
+    timedQuestions: true,
   },
 
   "firewall-defense": {
@@ -349,47 +342,34 @@ export const GAMES: Record<AssessmentGame, GameInfo> = {
 
   "door-challenge": {
     name: "Door Challenge",
-    tagline: "Every door is a question.",
+    tagline: "Every room is a challenge.",
     blurb:
-      "Walk a corridor of server rooms. At each sealed door, stand on the lettered floor pad with the right answer and press E; patrol drones on Medium and Hard push you back to the room's entrance.",
+      "A corridor of server rooms, each a different challenge: laser gates, turrets, drones, crushers, dark rooms. Grab each keycard to open the door. Every minute or so a ? console appears: stand on the pad with the right answer.",
     anchorNoun: "Door",
     questionTypes: ALL_TYPES,
-    settings: [DIFFICULTY, SPEED],
+    settings: [DIFFICULTY, PACING, SPEED],
     anchors: () => numbered("door", "Door", 15),
     endsWhen: "all-answered",
     playable: true,
     hasLives: true,
     inWorldAnswers: true,
+    timedQuestions: true,
   },
 
   "packet-run": {
     name: "Packet Run",
     tagline: "You are the packet.",
     blurb:
-      "An auto-runner along the wire. Jump collisions, duck broadcast storms, and at every router jump to grab the packet with the right answer. Crashes only slow you down.",
+      "An endless runner along the wire. Jump collisions, duck the drones and broadcast storms. Every minute or so a router appears: jump to grab the packet with the right answer.",
     anchorNoun: "Router",
     questionTypes: ALL_TYPES,
-    settings: [
-      DIFFICULTY,
-      {
-        key: "spacing",
-        label: "Distance between routers",
-        kind: "select",
-        options: [
-          { value: "short", label: "Short" },
-          { value: "medium", label: "Medium" },
-          { value: "long", label: "Long" },
-        ],
-        default: "medium",
-        help: "More distance means more obstacles to dodge between questions.",
-      },
-      SPEED,
-    ],
+    settings: [DIFFICULTY, PACING, SPEED],
     anchors: () => numbered("router", "Router", 15),
     endsWhen: "all-answered",
     playable: true,
     hasLives: true,
     inWorldAnswers: true,
+    timedQuestions: true,
   },
 
   "net-cli": {
@@ -407,33 +387,35 @@ export const GAMES: Record<AssessmentGame, GameInfo> = {
   },
 
   "packet-invaders": {
-    name: "Packet Invaders",
-    tagline: "Hold the firewall.",
+    name: "Firewall Garden",
+    tagline: "Plant defenses, hold the lanes.",
     blurb:
-      "A shooter: malware marches down, you hold the line. Shoot the ? capsule in each wave, then shoot the ship wearing the right answer's letter.",
-    anchorNoun: "Wave",
+      "Lane defense in the spirit of Plants vs. Zombies: spend bandwidth on turrets, walls, mines and honeypots to stop the malware. Every minute or so a ? packet drifts down: click it, then click the right answer.",
+    anchorNoun: "Question",
     questionTypes: ALL_TYPES,
-    settings: [DIFFICULTY, SPEED],
-    anchors: () => numbered("wave", "Wave", 15),
+    settings: [DIFFICULTY, PACING],
+    anchors: () => numbered("wave", "Question", 15),
     endsWhen: "all-answered",
     playable: true,
     hasLives: true,
     inWorldAnswers: true,
+    timedQuestions: true,
   },
 
   "botnet-boss": {
     name: "Botnet Boss",
     tagline: "Take down the command server.",
     blurb:
-      "A boss fight. Dodge the ping floods and shoot down the botnet's firewall; then it raises lettered shields. Shoot the right one for a critical hit.",
+      "A shoot-'em-up in cycles: the swarm, an elite drone, then the command server with a new attack pattern each cycle. Every minute or so a ? capsule appears: fly into it and shoot the right shield.",
     anchorNoun: "Phase",
     questionTypes: ALL_TYPES,
-    settings: [DIFFICULTY, SPEED],
+    settings: [DIFFICULTY, PACING, SPEED],
     anchors: () => numbered("phase", "Phase", 15),
     endsWhen: "all-answered",
     playable: true,
     hasLives: true,
     inWorldAnswers: true,
+    timedQuestions: true,
   },
 
   "bit-breaker": {
@@ -455,60 +437,64 @@ export const GAMES: Record<AssessmentGame, GameInfo> = {
     name: "Signal Snake",
     tagline: "Grow the signal, eat the right packet.",
     blurb:
-      "Snake. Eat data packets to grow, then the ? packet; steer into the packet with the right answer's letter. Walls and your own tail cost a heart.",
+      "Snake with levels: new arenas, portals, golden packets, power-ups and a rival worm. Every minute or so a ? packet appears: eat it, then steer into the packet with the right answer.",
     anchorNoun: "Signal",
     questionTypes: ALL_TYPES,
-    settings: [DIFFICULTY, SPEED],
+    settings: [DIFFICULTY, PACING, SPEED],
     anchors: () => numbered("signal", "Signal", 15),
     endsWhen: "all-answered",
     playable: true,
     hasLives: true,
     inWorldAnswers: true,
+    timedQuestions: true,
   },
 
   "ping-pong": {
     name: "Ping Pong",
     tagline: "Out-rally the router.",
     blurb:
-      "Pong against a router. Return the ping to charge each rally, then fire the ball into the goal with the right answer's letter. Missed balls cost a heart.",
+      "Pong against a router that reads the ball, aims away from you and smashes. Every minute or so, between points, fire the ball into the goal with the right answer. Missed balls cost a heart.",
     anchorNoun: "Rally",
     questionTypes: ALL_TYPES,
-    settings: [DIFFICULTY, SPEED],
+    settings: [DIFFICULTY, PACING, SPEED],
     anchors: () => numbered("rally", "Rally", 15),
     endsWhen: "all-answered",
     playable: true,
     hasLives: true,
     inWorldAnswers: true,
+    timedQuestions: true,
   },
 
   "packet-storm": {
     name: "Packet Storm",
     tagline: "Aim, shoot, survive the swarm.",
     blurb:
-      "A top-down shooter: move with WASD, aim with the mouse, click to fire. Clear each wave of malware, then shoot the target with the right answer's letter.",
+      "A top-down shooter: move with WASD, aim with the mouse, click to fire. Waves keep coming; every minute or so a ? node appears: shoot it, then shoot the target with the right answer.",
     anchorNoun: "Wave",
     questionTypes: ALL_TYPES,
-    settings: [DIFFICULTY, SPEED],
+    settings: [DIFFICULTY, PACING, SPEED],
     anchors: () => numbered("wave", "Wave", 15),
     endsWhen: "all-answered",
     playable: true,
     hasLives: true,
     inWorldAnswers: true,
+    timedQuestions: true,
   },
 
   "data-center-chase": {
     name: "Data Center Heist",
     tagline: "Sneak in, pull the right drive.",
     blurb:
-      "A stealth game: slip past guards with flashlights, hide in closets, hack each floor's terminal and pull the drive with the right answer's letter.",
+      "A stealth game: slip past guards and cameras, grab the gold drives on each floor, and when the terminal blinks, hack it and pull the drive with the right answer.",
     anchorNoun: "Floor",
     questionTypes: ALL_TYPES,
-    settings: [DIFFICULTY, SPEED],
+    settings: [DIFFICULTY, PACING, SPEED],
     anchors: () => numbered("floor", "Floor", 15),
     endsWhen: "all-answered",
     playable: true,
     hasLives: true,
     inWorldAnswers: true,
+    timedQuestions: true,
   },
 };
 

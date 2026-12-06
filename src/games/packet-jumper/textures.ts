@@ -95,6 +95,33 @@ export function makeTextures(scene: Phaser.Scene) {
   );
 
   // checkpoint gate posts and laser
+  /* A flier: a packet with wings, 2 frames (wings up / down). */
+  canvasTexture(
+    scene,
+    "pj-bird",
+    48,
+    18,
+    (c) => {
+      for (const [ox, up] of [[0, true], [24, false]] as const) {
+        rect(c, ox + 6, 7, 12, 8, "#ffb84d");
+        rect(c, ox + 6, 7, 12, 2, "#ffe0a8");
+        rect(c, ox + 9, 10, 2, 2, "#10151d");
+        rect(c, ox + 14, 10, 2, 2, "#10151d");
+        if (up) {
+          rect(c, ox + 0, 2, 7, 3, "#ff8aa0");
+          rect(c, ox + 17, 2, 7, 3, "#ff8aa0");
+        } else {
+          rect(c, ox + 0, 12, 7, 3, "#ff8aa0");
+          rect(c, ox + 17, 12, 7, 3, "#ff8aa0");
+        }
+      }
+    },
+    [
+      { name: "a", x: 0, y: 0, w: 24, h: 18 },
+      { name: "b", x: 24, y: 0, w: 24, h: 18 },
+    ]
+  );
+
   canvasTexture(scene, "pj-posts", 28, 104, (c) => {
     for (const x of [0, 22]) {
       rect(c, x, 0, 6, 104, PAL.steel);

@@ -3,8 +3,8 @@ import type { BootConfig, GameBridge, GameModule } from "../core/bridge";
 import { BootScene } from "./scenes/BootScene";
 import { MazeScene } from "./scenes/MazeScene";
 
-/* Subnet Maze: locked doors on the route, keys in dead ends, an exit
-   that opens with enough keys. */
+/* Subnet Maze: Pac-Man style. Eat the packets, dodge (or eat) the
+   ghosts, grab the ? packet when a question is due. */
 export const boot: GameModule["boot"] = (parent: HTMLElement, bridge: GameBridge, cfg: BootConfig) =>
   new Phaser.Game({
     type: Phaser.AUTO,

@@ -43,6 +43,17 @@ export function makeTextures(scene: Phaser.Scene) {
     rect(c, 8, 7, 6, 4, PAL.alert);
   });
 
+  /* The ? capsule: fly into it to call a question. */
+  canvasTexture(scene, "bb-q", 22, 22, (c) => {
+    rect(c, 4, 0, 14, 22, "#ffb84d");
+    rect(c, 0, 4, 22, 14, "#ffb84d");
+    rect(c, 3, 3, 16, 16, "#3a2400");
+    rect(c, 8, 5, 6, 2, "#ffb84d");
+    rect(c, 13, 7, 2, 4, "#ffb84d");
+    rect(c, 10, 11, 2, 3, "#ffb84d");
+    rect(c, 10, 16, 2, 2, "#ffb84d");
+  });
+
   canvasTexture(scene, "bb-shot", 3, 10, (c) => rect(c, 0, 0, 3, 10, "#7dffd0"));
   /* A ping: a small round packet. */
   canvasTexture(scene, "bb-ping", 8, 8, (c) => {

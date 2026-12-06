@@ -62,6 +62,11 @@ export default async function StudentModulesPage() {
                         Lessons done. Pass the module&apos;s game assessment to complete it.
                       </p>
                     )}
+                    {!locked && !done && m.lessonsComplete && !m.hasGame && (
+                      <p className="mt-3 rounded-[8px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-3 py-2 text-xs text-[var(--color-muted)]">
+                        Lessons done. This module&apos;s game assessment isn&apos;t ready yet; the next module unlocks once you pass it.
+                      </p>
+                    )}
 
                     {!locked && (
                       <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-signal)]">

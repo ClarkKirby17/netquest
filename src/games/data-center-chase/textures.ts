@@ -73,6 +73,14 @@ export function makeTextures(scene: Phaser.Scene) {
     rect(c, 10, 2, 6, 8, "#3a4a63");
     rect(c, 13, 5, 2, 2, "#ff4d6d");
   });
+  /* A gold data drive (floor loot). */
+  canvasTexture(scene, "dh-loot", 14, 14, (c) => {
+    rect(c, 1, 3, 12, 8, "#ffd166");
+    rect(c, 2, 4, 10, 6, "#b8860b");
+    rect(c, 3, 5, 3, 1, "#fff2c4");
+    rect(c, 10, 6, 2, 2, "#00f5a0");
+  });
+
   /* A drive bay that lights up with a letter during a hack. */
   canvasTexture(scene, "dh-drive", T, T, (c) => {
     rect(c, 1, 1, T - 2, T - 2, "#00c9ff");

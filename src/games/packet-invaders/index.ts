@@ -3,9 +3,9 @@ import type { BootConfig, GameBridge, GameModule } from "../core/bridge";
 import { BootScene } from "./scenes/BootScene";
 import { InvadersScene } from "./scenes/InvadersScene";
 
-/* Packet Invaders: you are the firewall. Waves of malware come down;
-   shoot the ? capsule to call a question, then shoot the answer ship
-   wearing the right letter. Getting hit never costs points. */
+/* Firewall Garden (slug: packet-invaders): lane defense in the spirit of
+   Plants vs. Zombies. Place defenses, hold the lanes, click the ? packet
+   when a question is due. */
 export const boot: GameModule["boot"] = (parent: HTMLElement, bridge: GameBridge, cfg: BootConfig) =>
   new Phaser.Game({
     type: Phaser.AUTO,

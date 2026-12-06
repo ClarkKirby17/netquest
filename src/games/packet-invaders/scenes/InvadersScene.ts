@@ -1,118 +1,157 @@
 import * as Phaser from "phaser";
 import type { BootConfig, GameBridge, WorldAnswerResult, WorldQuestion } from "../../core/bridge";
 import { BaseAssessmentScene } from "../../core/BaseAssessmentScene";
-import { burst, HEX, seededRng } from "../../core/art";
+import { burst, HEX } from "../../core/art";
 
 /* ══════════════════════════════════════════════════════════════
-   PACKET INVADERS
+   FIREWALL GARDEN (lane defense, in the spirit of Plants vs. Zombies)
 
-   A vertical shooter. Your firewall auto-fires; move left and right.
-   Each wave of malware hides a question: knock out enough of the wave
-   and a ? capsule flies across the top. Shoot it, and the answers fly
-   in as lettered ships (the letters match the banner). Shoot the
-   right one. While answers are out, auto-fire stops: aim, then press
-   Space (or tap Fire) for one shot, so nothing gets picked by accident.
-   The game never knows which ship is right: the pick goes to the
-   server, which grades it. Getting hit only drops a shield.
+   Five lanes; your servers are on the left, malware walks in from the
+   right. Spend bandwidth on defenses and place them on the grid:
+     · bandwidth node (makes bandwidth: the "sunflower"),
+     · antivirus turret (shoots down its lane),
+     · firewall wall (blocks and soaks hits),
+     · patch mine (unlocked by your first answer: blows up what steps on it),
+     · honeypot (unlocked by your second: sticky bolts slow malware).
+   Malware: worms, fast spam, tanky trojans and ransomware that eats
+   defenses fast. Every so often a big wave rolls in. The first breach
+   in a lane triggers that lane's emergency purge (it clears the lane);
+   after that, a breach costs a heart in arcade runs.
+
+   Controls: click a card at the top (or press 1–5), then click a cell
+   (or move the cursor with the arrow keys / WASD and press Space / E).
+
+   Questions don't stop the defense. Every minute or so of play (the
+   pacing setting) a ? packet drifts down: click it (or put the cursor
+   on it and press Space) when you're ready; it opens by itself after
+   ~20 s. The lanes freeze, lettered packets land in the lower lanes
+   (clear of the question banner): click the right one (or press 1–6).
+   A right answer gives +150 bandwidth. The pick goes to the server.
+   After the last question: the final wave, then the run ends.
    ══════════════════════════════════════════════════════════════ */
 
 const W = 480;
-const H = 480;
-const SHIP_Y = H - 40;
-const ANSWER_Y = 215;
-const KINDS = ["pi-worm", "pi-spam", "pi-ddos"] as const;
-const DIFF = {
-  easy: { rows: 2, fireEvery: 1500, march: 26, bullet: 170 },
-  medium: { rows: 3, fireEvery: 1050, march: 34, bullet: 210 },
-  hard: { rows: 4, fireEvery: 720, march: 44, bullet: 250 },
-} as const;
+const H = 330;
+const BAR_H = 42;
+const LANES = 5;
+const COLS = 9;
+const CELL_W = 48;
+const CELL_H = 54;
+const GRID_X = 40; // the servers sit left of this
+const GRID_Y = BAR_H + 8;
+const laneY = (l: number) => GRID_Y + l * CELL_H + CELL_H / 2;
+const colX = (c: number) => GRID_X + c * CELL_W + CELL_W / 2;
 
-/* dive: swooping at the ship (formation enemies return to their slot; fragments don't). */
-type Dive = { t: number; x0: number; y0: number; dir: number; fired: boolean; returns: boolean };
-type Enemy = {
-  sprite: Phaser.GameObjects.Image;
-  alive: boolean;
-  col: number;
-  row: number;
-  hp: number;
-  kind: "normal" | "armor" | "splitter" | "mini" | "boss";
-  dive: Dive | null;
+type DefKind = "node" | "turret" | "wall" | "mine" | "honey";
+const DEFS: Record<DefKind, { tex: string; cost: number; hp: number; cooldown: number; name: string }> = {
+  node: { tex: "pi-node", cost: 50, hp: 4, cooldown: 5000, name: "Bandwidth node" },
+  turret: { tex: "pi-turret", cost: 100, hp: 4, cooldown: 5000, name: "Antivirus turret" },
+  wall: { tex: "pi-wall", cost: 50, hp: 14, cooldown: 12000, name: "Firewall wall" },
+  mine: { tex: "pi-mine", cost: 25, hp: 2, cooldown: 15000, name: "Patch mine" },
+  honey: { tex: "pi-honey", cost: 125, hp: 4, cooldown: 7000, name: "Honeypot" },
 };
-/* aimed: fired by a press while answers are out. Only aimed shots can pick an answer. */
-type Shot = { sprite: Phaser.GameObjects.Image; vx: number; aimed: boolean };
-type AnswerShip = {
-  choiceId: number;
-  sprite: Phaser.GameObjects.Image;
-  letter: Phaser.GameObjects.Text;
-  baseX: number;
-  alive: boolean;
+const ORDER: DefKind[] = ["node", "turret", "wall", "mine", "honey"];
+
+type BugKind = "worm" | "spam" | "trojan" | "ransom";
+const FIRST_BUG_MS = 22000;
+const FIRST_BIG_WAVE_MS = 150000;
+const INCOME_EVERY_MS = 9000;
+
+const BUGS: Record<BugKind, { tex: string; hp: number; speed: number; bite: number }> = {
+  worm: { tex: "pi-worm", hp: 6, speed: 13, bite: 1 },
+  spam: { tex: "pi-spam", hp: 3, speed: 20, bite: 1 },
+  trojan: { tex: "pi-armor", hp: 18, speed: 9, bite: 1 },
+  ransom: { tex: "pi-ransom", hp: 9, speed: 13, bite: 3 },
 };
+
+type Defense = { kind: DefKind; lane: number; col: number; img: Phaser.GameObjects.Image; hp: number; actAt: number; armedAt: number };
+type Bug = { kind: BugKind; lane: number; x: number; hp: number; img: Phaser.GameObjects.Image; slowUntil: number; biteAt: number };
+type Bolt = { lane: number; x: number; img: Phaser.GameObjects.Image; sticky: boolean };
+type Answer = { choiceId: number; img: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; alive: boolean };
 
 export class InvadersScene extends BaseAssessmentScene {
-  private ship!: Phaser.GameObjects.Image;
-  private shots: Shot[] = [];
-  private bullets: Phaser.GameObjects.Image[] = [];
-  private enemies: Enemy[] = [];
-  private formation = { x: 0, y: 60, dir: 1 };
-  private capsule: { sprite: Phaser.GameObjects.Image; anchor: string; vx: number; askedAt: number } | null = null;
-  private answers: AnswerShip[] = [];
-  /* Answers hover in the middle band, clear of the question banner at the top. */
-  private answerDrift = { t: 0, y: ANSWER_Y };
-  private order: string[] = [];
-  private done = new Set<string>();
-  private waveAnchor: string | null = null;
-  private waveSize = 0;
-  private shields = 3;
-  private invulnUntil = 0;
-  private spreadUntil = 0;
-  private fireAt = 0;
-  private enemyFireAt = 0;
+  private defs: Defense[] = [];
+  private bugs: Bug[] = [];
+  private bolts: Bolt[] = [];
+  private answers: Answer[] = [];
+  private cards: { kind: DefKind; box: Phaser.GameObjects.Rectangle; icon: Phaser.GameObjects.Image; cost: Phaser.GameObjects.Text; shade: Phaser.GameObjects.Rectangle; readyAt: number }[] = [];
+  private bandwidthText!: Phaser.GameObjects.Text;
+  private cursor!: Phaser.GameObjects.Rectangle;
+  private cur = { lane: 2, col: 1 };
+  private selected: DefKind | null = null;
+  private unlocked = 3; // node, turret, wall at first
+  private bandwidth = 150;
+  /* Field clock: ms of real play. It stops while a question is open, so
+     nothing piles up behind the pop-up. All pacing timers run on it. */
+  private fieldMs = 0;
+  private incomeAt = 0;
+  private spawnAt = 0;
+  private bigWaveAt = 0;
+  private bigLeft = 0;
+  private purged = [false, false, false, false, false];
+  private qPacket: { img: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; anchor: string; askedAt: number } | null = null;
   private kills = 0;
-  private waveNo = 0;
-  private diveAt = 0;
-  private bossFireAt = 0;
-  private diff: (typeof DIFF)[keyof typeof DIFF] = DIFF.easy;
-  private stars!: Phaser.GameObjects.TileSprite;
-  private stars2!: Phaser.GameObjects.TileSprite;
-  private rng!: { between: (a: number, b: number) => number; frac: () => number };
+  private hudAt = 0;
+  private numKeys: Phaser.Input.Keyboard.Key[] = [];
 
   constructor(bridge: GameBridge, cfg: BootConfig) {
     super("pi-play", bridge, cfg);
   }
 
   create() {
-    this.diff = DIFF[String(this.cfg.settings.difficulty ?? "easy") as keyof typeof DIFF] ?? DIFF.easy;
-    this.rng = seededRng(this.cfg.slots, "packet-invaders");
-    this.order = [...this.cfg.slots]
-      .sort((a, b) => Number(a.anchor.split("-")[1]) - Number(b.anchor.split("-")[1]))
-      .map((s) => s.anchor);
+    this.timed = true;
 
-    /* backdrop: two star layers drifting down, and the play field's edges */
-    const g = this.make.graphics({ x: 0, y: 0 }, false);
-    g.fillStyle(0x03060c).fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 18; i++) g.fillStyle(0x6f86a6, 0.35 + (i % 3) * 0.2).fillRect((i * 53) % 128, (i * 97) % 128, 1, 1);
-    g.generateTexture("pi-field", 128, 128);
-    g.destroy();
-    this.stars = this.add.tileSprite(W / 2, H / 2, W * 3, H, "pi-field").setDepth(-10);
-    this.stars2 = this.add.tileSprite(W / 2, H / 2, W * 3, H, "pi-field").setDepth(-9).setAlpha(0.5).setScale(2);
-    this.add.rectangle(-1, 0, 2, H, 0x1e2c44).setOrigin(0, 0).setDepth(-5);
-    this.add.rectangle(W - 1, 0, 2, H, 0x1e2c44).setOrigin(0, 0).setDepth(-5);
-    this.add.rectangle(0, SHIP_Y + 28, W, 2, 0x00c9ff, 0.25).setOrigin(0, 0).setDepth(-5);
+    /* the garden: alternating lanes, the server rack column, the top bar */
+    const g = this.add.graphics().setDepth(-10);
+    g.fillStyle(0x05070d).fillRect(0, 0, W, H);
+    for (let l = 0; l < LANES; l++) {
+      for (let c = 0; c < COLS; c++) {
+        g.fillStyle((l + c) % 2 ? 0x0b1a14 : 0x0e2119).fillRect(GRID_X + c * CELL_W, GRID_Y + l * CELL_H, CELL_W, CELL_H);
+      }
+      this.add.image(18, laneY(l), "pi-server").setDepth(1);
+    }
+    g.fillStyle(0x0a1220).fillRect(0, 0, W, BAR_H);
+    g.lineStyle(1, 0x1e2c44).lineBetween(0, BAR_H, W, BAR_H);
 
-    this.ship = this.add.image(W / 2, SHIP_Y, "pi-ship").setDepth(10);
+    /* cards */
+    ORDER.forEach((kind, i) => {
+      const x = 92 + i * 62;
+      const box = this.add.rectangle(x, BAR_H / 2, 56, 36, 0x101a2c).setStrokeStyle(2, 0x1e2c44).setDepth(2).setInteractive({ useHandCursor: true });
+      const icon = this.add.image(x - 10, BAR_H / 2, DEFS[kind].tex).setScale(0.7).setDepth(3);
+      const cost = this.add.text(x + 14, BAR_H / 2 + 8, String(DEFS[kind].cost), { fontFamily: "monospace", fontSize: "10px", color: "#ffd166" }).setOrigin(0.5).setDepth(3).setResolution(3);
+      const shade = this.add.rectangle(x, BAR_H / 2, 56, 36, 0x000000, 0.6).setDepth(4);
+      this.add.text(x - 24, 3, String(i + 1), { fontFamily: "monospace", fontSize: "8px", color: "#5c718f" }).setDepth(5).setResolution(3);
+      box.on("pointerdown", () => this.select(kind));
+      this.cards.push({ kind, box, icon, cost, shade, readyAt: 0 });
+    });
+    this.add.image(22, BAR_H / 2, "pi-node").setScale(0.55).setDepth(3);
+    this.bandwidthText = this.add.text(38, BAR_H / 2, "", { fontFamily: "monospace", fontSize: "13px", color: "#ffd166", fontStyle: "bold" }).setOrigin(0, 0.5).setDepth(3).setResolution(3);
+
+    this.cursor = this.add.rectangle(colX(this.cur.col), laneY(this.cur.lane), CELL_W - 2, CELL_H - 2).setStrokeStyle(2, 0x7fe4ff, 0.8).setDepth(20);
+    this.input.on("pointerdown", (p: Phaser.Input.Pointer) => this.onPointer(p));
+    this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
+      const w = p.positionToCamera(this.cameras.main) as Phaser.Math.Vector2;
+      const cell = this.cellAt(w.x, w.y);
+      if (cell) this.cur = cell;
+    });
+    this.numKeys = ["ONE", "TWO", "THREE", "FOUR", "FIVE"].map((k) => this.input.keyboard!.addKey(k));
 
     this.fit();
     this.scale.on("resize", this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off("resize", this.onResize, this));
 
-    this.connect(); // replays finished anchors into this.done
-    this.nextWave();
+    this.connect();
+    /* Slow start, like PvZ: time to plant a few nodes before the first worm. */
+    this.spawnAt = FIRST_BUG_MS * this.paceMul;
+    this.bigWaveAt = FIRST_BIG_WAVE_MS * this.paceMul;
+    this.incomeAt = INCOME_EVERY_MS;
+    this.refreshCards();
     this.hud();
   }
 
   private fit() {
     const cam = this.cameras.main;
-    cam.setZoom(Phaser.Math.Clamp(Math.min(this.scale.width / W, this.scale.height / H), 0.5, 3));
+    cam.setZoom(Phaser.Math.Clamp(Math.min(this.scale.width / W, this.scale.height / H), 0.5, 4));
     cam.centerOn(W / 2, H / 2);
   }
 
@@ -122,459 +161,417 @@ export class InvadersScene extends BaseAssessmentScene {
   }
 
   private hud() {
-    /* Arcade runs show hearts in the game bar; otherwise shields that reboot. */
-    const shields = "●".repeat(this.shields) + "○".repeat(3 - this.shields);
-    const threat = `threat ${Math.floor(this.threat)}`;
-    this.setStatus(this.hasLives ? `malware ${this.kills} · ${threat}` : `Shields ${shields} · malware ${this.kills} · ${threat}`);
+    const n = this.questionOrder.length;
+    const auto = this.autoOpenIn;
+    const q = this.worldQuestion
+      ? "click the right packet (or 1–6)"
+      : this.allAnswered
+        ? "final wave!"
+        : this.qPacket
+          ? `click the ? packet${auto !== null ? ` (${auto}s)` : ""}`
+          : `next question in ${this.secondsToQuestion}s`;
+    const sel = this.selected ? ` · placing: ${DEFS[this.selected].name}` : "";
+    this.setStatus(`Bandwidth ${this.bandwidth} · malware stopped ${this.kills} · questions ${this.answeredCount}/${n} · ${q}${sel} · threat ${Math.floor(this.threat)}`);
+    this.bandwidthText.setText(String(this.bandwidth));
   }
 
-  /* ───────────────────────────── waves ───────────────────────────── */
+  /* ─────────────────────────── placing ─────────────────────────── */
 
-  private nextWave() {
-    this.waveAnchor = this.order.find((a) => !this.done.has(a)) ?? null;
-    if (!this.waveAnchor) return;
-    for (const e of this.enemies) e.sprite.destroy();
-    this.enemies = [];
-    this.waveNo += 1;
-    /* The wave grows with the threat: more rows, a wider line, armor and splitters. */
-    const th = this.threat;
-    const rows = Math.min(5, this.diff.rows + Math.floor(th / 3));
-    const cols = th >= 5 ? 7 : 6;
-    this.formation = { x: 0, y: -40 - rows * 30, dir: 1 };
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        let kind: Enemy["kind"] = "normal";
-        let tex: string = KINDS[(r + c) % KINDS.length];
-        let hp = 1;
-        const roll = this.rng.frac();
-        if (th >= 2 && roll < 0.08 + th * 0.035) {
-          kind = "armor";
-          tex = "pi-armor";
-          hp = th >= 6 ? 3 : 2;
-        } else if (th >= 3.5 && tex === "pi-spam" && roll < 0.6) kind = "splitter";
-        const sprite = this.add.image(0, 0, tex).setDepth(5);
-        this.tweens.add({ targets: sprite, scaleX: 0.85, duration: 260 + this.rng.between(0, 120), yoyo: true, repeat: -1 });
-        this.enemies.push({ sprite, alive: true, col: c, row: r, hp, kind, dive: null });
-      }
+  private cellAt(x: number, y: number) {
+    const col = Math.floor((x - GRID_X) / CELL_W);
+    const lane = Math.floor((y - GRID_Y) / CELL_H);
+    if (col < 0 || col >= COLS || lane < 0 || lane >= LANES) return null;
+    return { lane, col };
+  }
+
+  private select(kind: DefKind) {
+    if (this.worldQuestion) return;
+    const card = this.cards.find((c) => c.kind === kind)!;
+    const i = ORDER.indexOf(kind);
+    if (i >= this.unlocked) return this.float("Locked: answer a question to unlock it", "#ffb84d", BAR_H + 14);
+    if (this.time.now < card.readyAt) return this.float("Still recharging", "#ffb84d", BAR_H + 14);
+    if (this.bandwidth < DEFS[kind].cost) return this.float("Not enough bandwidth", "#ffb84d", BAR_H + 14);
+    this.selected = this.selected === kind ? null : kind;
+    this.refreshCards();
+    this.hud();
+  }
+
+  private place(lane: number, col: number) {
+    const kind = this.selected;
+    if (!kind) return;
+    if (this.defs.some((d) => d.lane === lane && d.col === col)) return this.float("That cell is taken", "#ffb84d", laneY(lane) - 20);
+    const card = this.cards.find((c) => c.kind === kind)!;
+    if (this.bandwidth < DEFS[kind].cost || this.time.now < card.readyAt) return;
+    this.bandwidth -= DEFS[kind].cost;
+    card.readyAt = this.time.now + DEFS[kind].cooldown;
+    const img = this.add.image(colX(col), laneY(lane), DEFS[kind].tex).setDepth(5 + lane);
+    this.tweens.add({ targets: img, scale: { from: 0.4, to: 1 }, duration: 200, ease: "Back.easeOut" });
+    const now = this.time.now;
+    const def: Defense = { kind, lane, col, img, hp: DEFS[kind].hp, actAt: now + (kind === "node" ? 7000 : 600), armedAt: now + 6000 };
+    if (kind === "mine") img.setAlpha(0.5);
+    this.defs.push(def);
+    this.sfx("hit");
+    this.selected = null;
+    this.refreshCards();
+    this.hud();
+  }
+
+  private refreshCards() {
+    const now = this.time.now;
+    this.cards.forEach((c, i) => {
+      const locked = i >= this.unlocked;
+      const ready = now >= c.readyAt && this.bandwidth >= DEFS[c.kind].cost;
+      c.shade.setVisible(locked || !ready);
+      c.shade.setFillStyle(0x000000, locked ? 0.8 : 0.55);
+      c.box.setStrokeStyle(2, this.selected === c.kind ? 0x00f5a0 : 0x1e2c44);
+      c.icon.setAlpha(locked ? 0.3 : 1);
+      c.cost.setText(locked ? "?" : String(DEFS[c.kind].cost));
+    });
+  }
+
+  private onPointer(p: Phaser.Input.Pointer) {
+    if (!this.ready || !this.inputOn) return;
+    const w = p.positionToCamera(this.cameras.main) as Phaser.Math.Vector2;
+    /* answers */
+    if (this.worldQuestion) {
+      const a = this.answers.find((x) => x.alive && Math.abs(x.img.x - w.x) < 24 && Math.abs(x.img.y - w.y) < 20);
+      if (a) this.pick(a);
+      return;
     }
-    this.waveSize = this.enemies.length;
-    /* Every 5th wave: a command-and-control mini-boss rides above the formation. */
-    if (this.waveNo % 5 === 0) {
-      const sprite = this.add.image(W / 2, -60, "pi-boss").setDepth(6);
-      this.enemies.push({ sprite, alive: true, col: -1, row: -1, hp: 14 + Math.round(th * 2), kind: "boss", dive: null });
-      this.floatText("C2 bot incoming!", "#ff8aa0");
-    }
-    this.diveAt = this.time.now + 3000;
-    this.placeFormation();
+    /* the ? packet */
+    if (this.qPacket && Math.abs(this.qPacket.img.x - w.x) < 22 && Math.abs(this.qPacket.img.y - w.y) < 16) return this.callQuestion();
+    if (w.y < BAR_H) return; // the cards handle themselves
+    const cell = this.cellAt(w.x, w.y);
+    if (cell && this.selected) this.place(cell.lane, cell.col);
   }
 
-  /** Where an enemy's slot in the formation is right now. */
-  private slotX(e: Enemy) {
-    const cols = Math.max(...this.enemies.filter((x) => x.col >= 0).map((x) => x.col)) + 1;
-    const gap = cols >= 7 ? 54 : 60;
-    return W / 2 - ((cols - 1) * gap) / 2 + e.col * gap + this.formation.x;
-  }
-
-  private placeFormation() {
-    for (const e of this.enemies) {
-      if (e.dive || e.col < 0 || !e.alive) continue;
-      e.sprite.setPosition(this.slotX(e), this.formation.y + e.row * 30);
+  private pick(a: Answer) {
+    if (this.answerPending) return;
+    if (this.pickAnswer(a.choiceId)) {
+      a.img.setTint(0xffffff);
+      this.tweens.add({ targets: a.img, scale: 1.2, duration: 110, yoyo: true });
     }
   }
 
-  private spawnCapsule() {
-    if (this.capsule || !this.waveAnchor || this.worldQuestion) return;
-    const fromLeft = this.rng.frac() < 0.5;
-    const sprite = this.add.image(fromLeft ? -20 : W + 20, 40, "pi-capsule").setDepth(6);
-    const q = this.add.text(0, 0, "?", { fontFamily: "monospace", fontSize: "13px", color: "#7fe4ff", fontStyle: "bold" }).setOrigin(0.5).setDepth(7).setResolution(3);
-    sprite.setData("q", q);
-    this.tweens.add({ targets: sprite, scaleY: 0.85, duration: 300, yoyo: true, repeat: -1 });
-    this.capsule = { sprite, anchor: this.waveAnchor, vx: fromLeft ? 70 : -70, askedAt: -99999 };
+  /* ─────────────────────────── questions ─────────────────────────── */
+
+  private showQPacket(anchor: string) {
+    const col = Phaser.Math.Between(2, COLS - 2);
+    const img = this.add.image(colX(col), BAR_H + 4, "pi-capsule").setDepth(30).setTint(0xffd166);
+    const label = this.add.text(img.x, img.y, "?", { fontFamily: "monospace", fontSize: "13px", color: "#3a2400", fontStyle: "bold" }).setOrigin(0.5).setDepth(31).setResolution(3);
+    this.qPacket = { img, label, anchor, askedAt: -99999 };
+    this.float("A ? packet is drifting down: click it when you're ready", "#ffd166", H - 12);
   }
 
-  private clearCapsule() {
-    if (!this.capsule) return;
-    (this.capsule.sprite.getData("q") as Phaser.GameObjects.Text)?.destroy();
-    this.capsule.sprite.destroy();
-    this.capsule = null;
+  private callQuestion() {
+    const q = this.qPacket;
+    if (!q || this.time.now - q.askedAt < 2500) return;
+    q.askedAt = this.time.now;
+    burst(this, q.img.x, q.img.y, HEX.warn, 14);
+    this.sfx("power");
+    this.requestQuestion(q.anchor);
   }
-
-  /* ─────────────────────────── answering ─────────────────────────── */
 
   protected onWorldQuestion(q: WorldQuestion) {
-    this.clearCapsule();
-    /* Calm the field while the answers are out: no enemy fire, bullets gone. */
-    for (const b of this.bullets) b.destroy();
-    this.bullets = [];
-    for (const e of this.enemies) {
-      if (!e.dive) continue;
-      if (e.dive.returns) e.dive = null;
-      else {
-        e.alive = false;
-        e.sprite.destroy();
-      }
+    if (this.qPacket) {
+      this.qPacket.img.destroy();
+      this.qPacket.label.destroy();
+      this.qPacket = null;
     }
-    for (const sh of this.shots) sh.sprite.destroy(); // nothing already in the air can pick an answer
-    this.shots = [];
+    this.selected = null;
     this.clearAnswers();
     const n = q.choices.length;
-    const gap = Math.min(78, (W - 60) / Math.max(1, n));
-    const x0 = W / 2 - (gap * (n - 1)) / 2;
-    this.answerDrift = { t: 0, y: ANSWER_Y };
     q.choices.forEach((c, i) => {
-      const baseX = x0 + i * gap;
-      const sprite = this.add.image(baseX, -40 - i * 18, "pi-answer").setDepth(8);
-      const letter = this.add
-        .text(baseX, sprite.y, c.letter, { fontFamily: "monospace", fontSize: "20px", color: "#e8f4ff", fontStyle: "bold" })
-        .setOrigin(0.5)
-        .setDepth(9)
-        .setResolution(3);
-      this.answers.push({ choiceId: c.id, sprite, letter, baseX, alive: true });
+      /* the lower three lanes, spread across the right half */
+      const lane = 2 + (i % 3);
+      const col = 3 + Math.floor(i / 3) * 3 + (i % 3);
+      const x = colX(Math.min(COLS - 1, col));
+      const y = laneY(lane);
+      const img = this.add.image(x, y - 60, "pi-answer").setDepth(40).setAlpha(0);
+      const label = this.add.text(x, y - 60, c.letter, { fontFamily: "monospace", fontSize: "18px", color: "#e8f4ff", fontStyle: "bold" }).setOrigin(0.5).setDepth(41).setResolution(3).setAlpha(0);
+      this.tweens.add({ targets: [img, label], y, alpha: 1, duration: 320, delay: i * 70, ease: "Bounce.easeOut" });
+      this.answers.push({ choiceId: c.id, img, label, alive: true });
     });
-    this.floatText("Aim, then press Space to fire", "#7fe4ff");
+    if (n) this.float("The lanes are frozen: click the right answer (or press 1–6)", "#7fe4ff", H - 12);
+    this.refreshCards();
+    this.hud();
   }
 
   protected onAnswerResult(r: WorldAnswerResult) {
     const picked = this.answers.find((a) => a.choiceId === r.choiceId);
     if (r.correct) {
-      if (picked) burst(this, picked.sprite.x, picked.sprite.y, HEX.signal, 30);
-      this.spreadUntil = this.time.now + 12000;
-      this.floatText("Correct! Spread shot", "#00f5a0");
-      this.answers.forEach((a, i) => {
-        if (a !== picked) this.time.delayedCall(120 + i * 90, () => this.popAnswer(a, HEX.wire));
-      });
-      if (picked) this.popAnswer(picked, HEX.signal);
+      if (picked) burst(this, picked.img.x, picked.img.y, HEX.signal, 26);
+      this.bandwidth += 150;
+      this.float("Correct! +150 bandwidth", "#00f5a0", H - 12);
+      for (const a of this.answers) this.popAnswer(a, a === picked ? HEX.signal : HEX.wire);
+      this.hud();
       return;
     }
     if (picked) {
-      burst(this, picked.sprite.x, picked.sprite.y, HEX.alert, 22);
+      burst(this, picked.img.x, picked.img.y, HEX.alert, 18);
       this.popAnswer(picked, HEX.alert);
     }
-    this.cameras.main.shake(140, 0.006);
-    if (!r.final) {
-      this.floatText("Not that one", "#ff8aa0");
-      return;
-    }
-    /* Out of tries: light up the right answer, clear the rest. */
-    this.floatText("Here's the right one", "#ffd9a0");
-    for (const a of this.answers) {
-      if (!a.alive) continue;
-      if (r.revealIds.includes(a.choiceId)) {
-        a.sprite.setTint(0x00f5a0);
-        this.tweens.add({ targets: [a.sprite, a.letter], alpha: 0.4, duration: 220, yoyo: true, repeat: 5 });
-      } else {
-        this.popAnswer(a, HEX.wire);
+    this.float(r.final ? "Out of tries" : "Not that one", "#ff8aa0", H - 12);
+    if (r.final) {
+      for (const a of this.answers) {
+        if (!a.alive) continue;
+        if (r.revealIds.includes(a.choiceId)) {
+          a.img.setTint(0x00f5a0);
+          this.tweens.add({ targets: [a.img, a.label], alpha: 0.4, duration: 200, yoyo: true, repeat: 5 });
+        } else this.popAnswer(a, HEX.wire);
       }
     }
   }
 
   protected onQuestionClosed() {
     this.clearAnswers();
+    this.hud();
   }
 
-  private popAnswer(a: AnswerShip, tint: number) {
+  private popAnswer(a: Answer, tint: number) {
     if (!a.alive) return;
     a.alive = false;
-    burst(this, a.sprite.x, a.sprite.y, tint, 12);
-    this.tweens.add({
-      targets: [a.sprite, a.letter],
-      alpha: 0,
-      scale: 1.6,
-      duration: 260,
-      onComplete: () => {
-        a.sprite.destroy();
-        a.letter.destroy();
-      },
-    });
+    burst(this, a.img.x, a.img.y, tint, 10);
+    this.tweens.add({ targets: [a.img, a.label], alpha: 0, scale: 1.5, duration: 240, onComplete: () => { a.img.destroy(); a.label.destroy(); } });
   }
 
   private clearAnswers() {
     for (const a of this.answers) {
-      this.tweens.killTweensOf([a.sprite, a.letter]);
-      a.sprite.destroy();
-      a.letter.destroy();
+      this.tweens.killTweensOf([a.img, a.label]);
+      a.img.destroy();
+      a.label.destroy();
     }
     this.answers = [];
   }
 
-  protected onMarkDone(anchor: string, _correct: boolean, animate: boolean) {
-    this.done.add(anchor);
-    if (!animate) return; // replay on resume
-    if (this.capsule?.anchor === anchor) this.clearCapsule();
-    if (anchor === this.waveAnchor) {
-      /* The rest of the wave warps out; the next one comes in. */
-      for (const e of this.enemies) if (e.alive) this.tweens.add({ targets: e.sprite, alpha: 0, y: e.sprite.y - 40, duration: 500 });
-      this.time.delayedCall(1300, () => this.nextWave());
-    }
+  protected onMarkDone(_anchor: string, _correct: boolean, animate: boolean) {
+    /* every answered question (right or wrong) unlocks the next defense */
+    this.unlocked = Math.min(ORDER.length, 3 + this.answeredCount);
+    if (!animate) return;
+    if (this.unlocked > 3 && this.answeredCount <= 2) this.float(`Unlocked: ${DEFS[ORDER[this.unlocked - 1]].name}!`, "#00f5a0", BAR_H + 14);
+    this.refreshCards();
     this.hud();
   }
 
-  private floatText(msg: string, color: string) {
+  protected onAllAnswered() {
+    this.float("All answered! The final wave is coming", "#ff8aa0", H / 2);
+    this.bigLeft = 10 + Math.floor(this.threat * 2);
+    this.spawnAt = this.fieldMs + 1500;
+  }
+
+  protected onThreatUp(level: number) {
+    if (level >= 2) this.float(`Threat ${level}: ${level === 3 ? "trojans join" : level === 4 ? "ransomware joins" : "more malware"}`, "#ffb84d", H - 12);
+  }
+
+  private floats = new Map<number, Phaser.GameObjects.Text>();
+
+  private float(msg: string, color: string, y: number) {
+    const prev = this.floats.get(y); // one message per line, so two never overlap
+    if (prev) { this.tweens.killTweensOf(prev); prev.destroy(); }
     const t = this.add
-      .text(W / 2, SHIP_Y - 60, msg, { fontFamily: "monospace", fontSize: "14px", color, fontStyle: "bold" })
+      .text(W / 2, y, msg, { fontFamily: "monospace", fontSize: "11px", color, fontStyle: "bold", backgroundColor: "#05070dcc", padding: { x: 4, y: 2 } })
       .setOrigin(0.5)
-      .setDepth(20)
+      .setDepth(60)
       .setResolution(3);
-    this.tweens.add({ targets: t, y: t.y - 40, alpha: 0, duration: 1400, onComplete: () => t.destroy() });
+    this.floats.set(y, t);
+    this.tweens.add({ targets: t, y: t.y - 16, alpha: 0, delay: 900, duration: 900, onComplete: () => { if (this.floats.get(y) === t) this.floats.delete(y); t.destroy(); } });
+  }
+
+  /* ─────────────────────────── malware ─────────────────────────── */
+
+  /** Easy is roomier, hard a bit tighter. */
+  private get paceMul() {
+    return { easy: 1.25, medium: 1, hard: 0.85 }[this.difficulty];
+  }
+
+  /** Time between ordinary spawns: ~18 s at the start, easing down to
+   *  ~7 s after six minutes of play; threat shaves a little more off. */
+  private spawnGap(th: number, t: number) {
+    const ramp = Math.min(1, t / 360000);
+    const base = 18000 - ramp * 11000;
+    return Math.max(4500, (base - th * 600) * this.paceMul);
+  }
+
+  private spawnBug(lane?: number) {
+    const th = this.threat;
+    const r = Math.random();
+    /* only slow worms for the first minute; fast spam after that */
+    const early = this.fieldMs < 60000;
+    const kind: BugKind = th >= 4 && r < 0.12 ? "ransom" : th >= 2.5 && r < 0.3 ? "trojan" : !early && r < 0.5 ? "spam" : "worm";
+    const l = lane ?? Phaser.Math.Between(0, LANES - 1);
+    const st = BUGS[kind];
+    const img = this.add.image(W + 16, laneY(l) + 4, st.tex).setDepth(6 + l).setFlipX(true);
+    this.bugs.push({ kind, lane: l, x: W + 16, hp: Math.round(st.hp * (1 + th * 0.08)), img, slowUntil: 0, biteAt: 0 });
   }
 
   /* ───────────────────────────── loop ───────────────────────────── */
 
-  update(time: number, deltaMs: number) {
-    const dt = Math.min(deltaMs, 50) / 1000;
-    this.stars.tilePositionY -= 20 * dt;
-    this.stars2.tilePositionY -= 45 * dt;
+  update(_time: number, deltaMs: number) {
     if (!this.ready || !this.inputOn) return;
+    const dt = Math.min(deltaMs, 50) / 1000;
+    const now = this.time.now;
+    const calm = Boolean(this.worldQuestion);
 
-    /* the ship */
-    const mv = this.moveVector();
-    this.ship.x = Phaser.Math.Clamp(this.ship.x + mv.x * this.speedFor(260) * dt, 22, W - 22);
-    this.ship.setAngle(mv.x * 8);
-    this.ship.setAlpha(time < this.invulnUntil ? (Math.floor(time / 90) % 2 ? 0.35 : 1) : 1);
-
-    /* auto-fire, except while answers are out: then one shot per press */
-    const answersOut = this.answers.some((a) => a.alive);
-    const fire = answersOut ? this.interactPressed() && time >= this.fireAt - 130 : time >= this.fireAt;
-    if (fire) {
-      this.fireAt = time + 230;
-      this.sfx("shoot");
-      const spread = time < this.spreadUntil;
-      for (const vx of spread ? [-90, 0, 90] : [0]) {
-        this.shots.push({ sprite: this.add.image(this.ship.x, SHIP_Y - 16, "pi-shot").setDepth(9), vx, aimed: answersOut });
-      }
+    /* keyboard: 1–5 pick a card, arrows/WASD move the cursor, Space/E place (or call the ? packet) */
+    if (!calm) {
+      this.numKeys.forEach((k, i) => {
+        if (Phaser.Input.Keyboard.JustDown(k)) this.select(ORDER[i]);
+      });
+    }
+    const k = this.keys;
+    const J = Phaser.Input.Keyboard.JustDown;
+    if (J(k.LEFT) || J(k.A)) this.cur.col = Math.max(0, this.cur.col - 1);
+    if (J(k.RIGHT) || J(k.D)) this.cur.col = Math.min(COLS - 1, this.cur.col + 1);
+    if (J(k.UP) || J(k.W)) this.cur.lane = Math.max(0, this.cur.lane - 1);
+    if (J(k.DOWN) || J(k.S)) this.cur.lane = Math.min(LANES - 1, this.cur.lane + 1);
+    this.cursor.setPosition(colX(this.cur.col), laneY(this.cur.lane)).setStrokeStyle(2, this.selected ? 0x00f5a0 : 0x7fe4ff, 0.8);
+    if (this.interactPressed()) {
+      const q = this.qPacket;
+      if (q && Math.abs(q.img.x - colX(this.cur.col)) < CELL_W && Math.abs(q.img.y - laneY(this.cur.lane)) < CELL_H) this.callQuestion();
+      else if (this.selected && !calm) this.place(this.cur.lane, this.cur.col);
     }
 
-    /* the formation marches; the answers drift while they're out */
-    const asking = Boolean(this.worldQuestion) || this.answers.length > 0;
-    if (this.enemies.some((e) => e.alive && e.col >= 0)) {
-      const entering = this.formation.y < 56;
-      if (entering) this.formation.y += 60 * dt;
-      else if (!asking) {
-        this.formation.x += this.formation.dir * (this.diff.march + this.threat * 4) * dt;
-        const xs = this.enemies.filter((e) => e.alive && e.col >= 0).map((e) => this.slotX(e));
-        if (Math.max(...xs) > W - 24 || Math.min(...xs) < 24) {
-          this.formation.dir *= -1;
-          this.formation.y += 12;
-        }
-        if (this.formation.y > SHIP_Y - 190) this.formation.y = 56; // they never reach you: they're pushed back up
-      }
-      this.placeFormation();
-    }
-    if (this.answers.length) {
-      this.answerDrift.t += dt;
-      this.answerDrift.y = Math.min(this.answerDrift.y + 4 * dt, SHIP_Y - 120);
-      for (const [i, a] of this.answers.entries()) {
-        if (!a.alive) continue;
-        const targetY = this.answerDrift.y + Math.sin(this.answerDrift.t * 1.6 + i) * 10;
-        a.sprite.y += (targetY - a.sprite.y) * Math.min(1, dt * 3);
-        a.sprite.x = a.baseX + Math.sin(this.answerDrift.t * 0.9) * 18;
-        a.letter.setPosition(a.sprite.x, a.sprite.y);
-      }
+    /* the ? packet drifts down */
+    const due = this.dueAnchor;
+    if (due && !this.qPacket && !calm) this.showQPacket(due);
+    if (this.qPacket && !calm) {
+      const q = this.qPacket;
+      q.img.y = Math.min(laneY(LANES - 1), q.img.y + 18 * dt);
+      q.img.x += Math.sin(now / 500) * 0.3;
+      q.label.setPosition(q.img.x, q.img.y);
     }
 
-    /* the ? capsule: comes once enough of the wave is down */
-    const alive = this.enemies.filter((e) => e.alive && (e.col >= 0 || e.kind === "boss")).length;
-    const bossUp = this.enemies.some((e) => e.alive && e.kind === "boss");
-    this.moveBossAndDivers(time, dt, asking);
-    if (!this.capsule && !asking && !bossUp && this.waveAnchor && !this.done.has(this.waveAnchor) && alive <= Math.ceil(this.waveSize * 0.5)) {
-      this.spawnCapsule();
-    }
-    if (this.capsule) {
-      const c = this.capsule;
-      c.sprite.x += c.vx * dt;
-      if (c.sprite.x < 20 || c.sprite.x > W - 20) c.vx = Math.abs(c.vx) * (c.sprite.x < 20 ? 1 : -1);
-      (c.sprite.getData("q") as Phaser.GameObjects.Text).setPosition(c.sprite.x, c.sprite.y);
+    if (calm) return; // the lanes are frozen while answering
+    this.fieldMs += dt * 1000;
+    const t = this.fieldMs;
+
+    /* income: a steady drip (the "falling sun"), plus bandwidth nodes */
+    if (t >= this.incomeAt) {
+      this.incomeAt = t + INCOME_EVERY_MS;
+      this.bandwidth += 25;
+      this.hud();
     }
 
-    /* enemy fire (not while answers are out) */
-    if (!asking && alive && time >= this.enemyFireAt) {
-      const th = this.threat;
-      this.enemyFireAt = time + this.diff.fireEvery * Math.max(0.35, 1 - th * 0.07) * (0.6 + this.rng.frac() * 0.8);
-      const shooters = this.enemies.filter((e) => e.alive && e.kind !== "boss");
-      const volleys = th >= 5 && this.rng.frac() < 0.4 ? 2 : 1;
-      for (let v = 0; v < volleys && shooters.length; v++) {
-        const s = shooters[this.rng.between(0, shooters.length - 1)];
-        /* from threat 3, some shots are aimed at where you are */
-        const aim = th >= 3 && this.rng.frac() < 0.25 + th * 0.05;
-        this.fireBullet(s.sprite.x, s.sprite.y + 10, aim ? this.ship.x : s.sprite.x);
-      }
-    }
-
-    /* move shots and test hits */
-    for (const shot of this.shots) {
-      shot.sprite.y -= 520 * dt;
-      shot.sprite.x += shot.vx * dt;
-      const sx = shot.sprite.x;
-      const sy = shot.sprite.y;
-      let hit = false;
-      for (const a of this.answers) {
-        if (shot.aimed && a.alive && Math.abs(a.sprite.x - sx) < 22 && Math.abs(a.sprite.y - sy) < 18) {
-          hit = true;
-          if (this.worldQuestion && this.pickAnswer(a.choiceId)) {
-            a.sprite.setTint(0xffffff);
-            this.tweens.add({ targets: a.sprite, scale: 1.2, duration: 120, yoyo: true });
-          }
-          break;
-        }
-      }
-      if (!hit && this.capsule && Math.abs(this.capsule.sprite.x - sx) < 18 && Math.abs(this.capsule.sprite.y - sy) < 12) {
-        hit = true;
-        if (time - this.capsule.askedAt > 2500) {
-          this.capsule.askedAt = time;
-          burst(this, this.capsule.sprite.x, this.capsule.sprite.y, HEX.wire, 16);
-          this.sfx("power");
-          this.requestQuestion(this.capsule.anchor);
-        }
-      }
-      if (!hit) {
-        for (const e of this.enemies) {
-          const big = e.kind === "boss";
-          if (e.alive && Math.abs(e.sprite.x - sx) < (big ? 32 : 13) && Math.abs(e.sprite.y - sy) < (big ? 20 : 10)) {
-            hit = true;
-            e.hp -= 1;
-            if (e.hp > 0) {
-              this.sfx("hit");
-              e.sprite.setTintFill(0xffffff);
-              this.time.delayedCall(60, () => e.sprite.active && e.sprite.clearTint());
-              burst(this, sx, sy, HEX.wire, 3);
-              break;
-            }
-            e.alive = false;
-            this.sfx("explode");
-            this.kills += big ? 10 : 1;
-            burst(this, e.sprite.x, e.sprite.y, e.sprite.texture.key === "pi-spam" ? HEX.warn : HEX.alert, big ? 40 : 10);
-            if (big) {
-              this.cameras.main.shake(250, 0.01);
-              this.floatText("C2 bot down!", "#00f5a0");
-            }
-            if (e.kind === "splitter") this.split(e.sprite.x, e.sprite.y);
-            e.sprite.destroy();
-            this.hud();
-            break;
-          }
-        }
-      }
-      if (hit || sy < -20) shot.sprite.setData("dead", true);
-    }
-    this.shots = this.shots.filter((s) => {
-      if (s.sprite.getData("dead")) {
-        s.sprite.destroy();
-        return false;
-      }
-      return true;
-    });
-
-    for (const b of this.bullets) {
-      b.y += (this.diff.bullet + this.threat * 10) * dt;
-      b.x += ((b.getData("vx") as number) ?? 0) * dt;
-      if (time >= this.invulnUntil && Math.abs(b.x - this.ship.x) < 14 && Math.abs(b.y - SHIP_Y) < 12) {
-        b.setData("dead", true);
-        this.hitShip(time);
-      } else if (b.y > H + 10 || b.x < -10 || b.x > W + 10) b.setData("dead", true);
-    }
-    this.bullets = this.bullets.filter((b) => {
-      if (b.getData("dead")) {
-        b.destroy();
-        return false;
-      }
-      return true;
-    });
-
-    this.enemies = this.enemies.filter((e) => e.alive || e.col >= 0 || e.kind === "boss");
-
-    /* wave cleared before the capsule was answered: a fresh squad joins */
-    if (!alive && this.waveAnchor && !this.done.has(this.waveAnchor) && !asking && !this.capsule) this.spawnCapsule();
-  }
-
-  private fireBullet(x: number, y: number, towardX: number) {
-    const b = this.add.image(x, y, "pi-ebullet").setDepth(7);
-    const speed = this.diff.bullet + this.threat * 10;
-    const vx = Phaser.Math.Clamp(((towardX - x) / Math.max(40, SHIP_Y - y)) * speed, -140, 140);
-    b.setData("vx", vx);
-    this.bullets.push(b);
-  }
-
-  /** A splitter breaks into two fragments that dive straight at you. */
-  private split(x: number, y: number) {
-    for (const dir of [-1, 1]) {
-      const sprite = this.add.image(x, y, "pi-mini").setDepth(6);
-      this.enemies.push({ sprite, alive: true, col: -1, row: -1, hp: 1, kind: "mini", dive: { t: 0, x0: x, y0: y, dir, fired: true, returns: false } });
-    }
-  }
-
-  /** Divers swoop at the ship; the mini-boss strafes and fires spreads. */
-  private moveBossAndDivers(time: number, dt: number, asking: boolean) {
+    /* spawning: slow at first, a little quicker every minute and with threat;
+       a big wave now and then, announced a few seconds ahead */
     const th = this.threat;
-    /* pick a new diver now and then (threat 1+) */
-    if (!asking && th >= 1 && time >= this.diveAt && this.formation.y >= 56) {
-      this.diveAt = time + Math.max(900, 4200 - th * 380) * (0.7 + this.rng.frac() * 0.6);
-      const pool = this.enemies.filter((e) => e.alive && e.col >= 0 && !e.dive);
-      const count = th >= 6 && this.rng.frac() < 0.5 ? 2 : 1;
-      for (let i = 0; i < count && pool.length; i++) {
-        const e = pool.splice(this.rng.between(0, pool.length - 1), 1)[0];
-        e.dive = { t: 0, x0: e.sprite.x, y0: e.sprite.y, dir: this.ship.x > e.sprite.x ? 1 : -1, fired: false, returns: true };
+    if (t >= this.bigWaveAt && !this.bigLeft) {
+      this.bigWaveAt = t + Math.max(80000, 120000 - th * 5000) * this.paceMul;
+      this.bigLeft = 4 + Math.floor(th);
+      this.float("A big wave is coming!", "#ff4d6d", H / 2);
+      this.sfx("alarm");
+      this.spawnAt = Math.max(this.spawnAt, t + 4000); // a moment to get ready
+    }
+    if (t >= this.spawnAt) {
+      if (this.bigLeft > 0) {
+        this.bigLeft -= 1;
+        this.spawnBug();
+        this.spawnAt = t + 1600;
+      } else {
+        this.spawnBug();
+        this.spawnAt = t + this.spawnGap(th, t) * Phaser.Math.FloatBetween(0.8, 1.2);
       }
     }
-    for (const e of this.enemies) {
-      if (!e.alive) continue;
-      if (e.kind === "boss") {
-        const targetY = 40;
-        if (e.sprite.y < targetY) e.sprite.y += 50 * dt;
-        e.sprite.x = W / 2 + Math.sin(time / 900) * (W / 2 - 50);
-        if (!asking && time >= this.bossFireAt && e.sprite.y >= targetY) {
-          this.bossFireAt = time + Math.max(700, 1700 - th * 90);
-          for (const off of [-70, 0, 70]) this.fireBullet(e.sprite.x, e.sprite.y + 20, this.ship.x + off);
-        }
+
+    /* defenses act */
+    for (const d of this.defs) {
+      if (d.kind === "node" && now >= d.actAt) {
+        d.actAt = now + 8000;
+        this.bandwidth += 25;
+        const t = this.add.text(d.img.x, d.img.y - 14, "+25", { fontFamily: "monospace", fontSize: "10px", color: "#ffd166", fontStyle: "bold" }).setOrigin(0.5).setDepth(50).setResolution(3);
+        this.tweens.add({ targets: t, y: t.y - 16, alpha: 0, duration: 900, onComplete: () => t.destroy() });
+      }
+      if ((d.kind === "turret" || d.kind === "honey") && now >= d.actAt && this.bugs.some((b) => b.lane === d.lane && b.x > d.img.x && b.x < W + 10)) {
+        d.actAt = now + (d.kind === "turret" ? 1400 : 1700);
+        const sticky = d.kind === "honey";
+        const img = this.add.image(d.img.x + 16, d.img.y - 2, sticky ? "pi-sticky" : "pi-bolt").setDepth(20);
+        this.bolts.push({ lane: d.lane, x: img.x, img, sticky });
+        this.sfx("shoot");
+      }
+      if (d.kind === "mine" && now >= d.armedAt) d.img.setAlpha(1);
+    }
+
+    /* bolts fly down the lane */
+    for (const b of this.bolts) {
+      b.x += 260 * dt;
+      b.img.x = b.x;
+      const hit = this.bugs.find((g) => g.lane === b.lane && Math.abs(g.x - b.x) < 12);
+      if (hit) {
+        hit.hp -= 1;
+        if (b.sticky) hit.slowUntil = now + 3000;
+        hit.img.setTintFill(0xffffff);
+        this.time.delayedCall(50, () => hit.img.active && (hit.slowUntil > this.time.now ? hit.img.setTint(0xffd166) : hit.img.clearTint()));
+        b.img.setData("dead", true);
+      } else if (b.x > W + 10) b.img.setData("dead", true);
+    }
+    this.bolts = this.bolts.filter((b) => (b.img.getData("dead") ? (b.img.destroy(), false) : true));
+
+    /* malware walks, bites what's in front of it, breaches at the left */
+    for (const g of this.bugs) {
+      if (g.hp <= 0) continue;
+      const st = BUGS[g.kind];
+      const front = this.defs.find((d) => d.lane === g.lane && g.x - d.img.x < 24 && g.x - d.img.x > -6);
+      if (front && front.kind === "mine" && now >= front.armedAt) {
+        /* boom: everything nearby in the lane */
+        burst(this, front.img.x, front.img.y, HEX.warn, 30);
+        this.sfx("explode");
+        for (const o of this.bugs) if (o.lane === g.lane && Math.abs(o.x - front.img.x) < 60) o.hp = 0;
+        front.hp = 0;
         continue;
       }
-      const d = e.dive;
-      if (!d) continue;
-      const speed = 150 + th * 14;
-      d.t += dt;
-      const y = d.y0 + d.t * speed;
-      e.sprite.y = y;
-      e.sprite.x = Phaser.Math.Clamp(d.x0 + d.dir * Math.sin(d.t * 2.4) * 90 + (this.ship.x - d.x0) * Math.min(1, d.t * 0.5), 12, W - 12);
-      if (!d.fired && y > SHIP_Y - 200 && !asking) {
-        d.fired = true;
-        this.fireBullet(e.sprite.x, e.sprite.y + 8, this.ship.x);
-      }
-      if (time >= this.invulnUntil && Math.abs(e.sprite.x - this.ship.x) < 18 && Math.abs(e.sprite.y - SHIP_Y) < 14) {
-        e.alive = false;
-        burst(this, e.sprite.x, e.sprite.y, HEX.alert, 12);
-        e.sprite.destroy();
-        this.hitShip(time);
-        continue;
-      }
-      if (y > H + 20) {
-        if (d.returns) {
-          /* back in from the top, to its slot */
-          e.dive = null;
-          e.sprite.y = -20;
-        } else {
-          e.alive = false;
-          e.sprite.destroy();
+      if (front) {
+        if (now >= g.biteAt) {
+          g.biteAt = now + 1000;
+          front.hp -= st.bite;
+          front.img.setTint(0xff8aa0);
+          this.time.delayedCall(120, () => front.img.active && front.img.clearTint());
         }
+      } else {
+        const slow = now < g.slowUntil ? 0.5 : 1;
+        g.x -= st.speed * (1 + this.threat * 0.04) * slow * dt;
       }
+      g.img.setPosition(g.x, laneY(g.lane) + 4 + Math.sin(now / 150 + g.x) * 1.5);
+      if (g.x < GRID_X - 6) {
+        g.hp = 0;
+        this.breach(g.lane);
+      }
+    }
+    for (const d of this.defs.filter((x) => x.hp <= 0)) {
+      burst(this, d.img.x, d.img.y, HEX.alert, 10);
+      d.img.destroy();
+    }
+    this.defs = this.defs.filter((d) => d.hp > 0);
+    for (const g of this.bugs.filter((x) => x.hp <= 0)) {
+      if (g.x >= GRID_X - 6) {
+        this.kills += 1;
+        burst(this, g.img.x, g.img.y, HEX.alert, 8);
+        this.sfx("explode");
+      }
+      g.img.destroy();
+    }
+    this.bugs = this.bugs.filter((g) => g.hp > 0);
+
+    if (now - this.hudAt > 400) {
+      this.hudAt = now;
+      this.refreshCards();
+      this.hud();
     }
   }
 
-  protected onThreatUp(level: number) {
-    if (level >= 2) this.floatText(`Threat level ${level}`, "#ffb84d");
-    this.hud();
-  }
-
-  private hitShip(time: number) {
-    this.invulnUntil = time + 1500;
-    this.loseLife("hit");
-    this.shields -= 1;
-    burst(this, this.ship.x, SHIP_Y, HEX.alert, 16);
-    this.cameras.main.shake(160, 0.008);
-    if (this.shields <= 0) {
-      /* No game over: the firewall reboots. Only answers score. */
-      this.shields = 3;
-      this.spreadUntil = 0;
-      if (!this.hasLives) this.floatText("Firewall rebooted", "#ffd9a0");
+  /** Malware reached the servers: the lane's purge clears it once; after that it costs a heart. */
+  private breach(lane: number) {
+    if (!this.purged[lane]) {
+      this.purged[lane] = true;
+      const sweep = this.add.rectangle(GRID_X, laneY(lane), 10, CELL_H - 6, 0x00f5a0, 0.8).setDepth(30);
+      this.tweens.add({ targets: sweep, x: W, duration: 700, onComplete: () => sweep.destroy() });
+      for (const g of this.bugs) if (g.lane === lane) g.hp = 0;
+      this.float(`Lane ${lane + 1}: emergency purge used!`, "#ffd166", laneY(lane) - 20);
+      this.sfx("alarm");
+      if (!this.hasLives) this.time.delayedCall(30000, () => (this.purged[lane] = false));
+      return;
     }
-    this.hud();
+    this.loseLife("breach");
+    this.cameras.main.shake(180, 0.008);
+    this.float(this.hasLives ? `Lane ${lane + 1} breached! −1 heart` : `Lane ${lane + 1} breached!`, "#ff8aa0", laneY(lane) - 20);
   }
 }

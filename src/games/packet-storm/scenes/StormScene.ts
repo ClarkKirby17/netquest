@@ -16,10 +16,13 @@ import { burst, HEX } from "../../core/art";
    trojans soak up hits, and each wave ends with a carrier. Kills
    sometimes drop power-ups: spread, rapid, pierce, shield.
 
-   Clear the wave and lettered targets appear (below the question
-   banner). Your gun switches to single shots and bullets already in
-   the air vanish, so only a shot you aim can pick: shoot the right
-   answer. The pick goes to the server, which grades it; the game
+   Waves keep coming at their own pace. Every minute or so of play
+   (the pacing setting) a ? data node appears: shoot it when you're
+   ready (it opens by itself after ~20 s). The swarm freezes, lettered
+   targets appear below the question banner, your gun switches to
+   single shots and only a shot you aim can pick: shoot the right
+   answer. A right answer drops a power-up and a shield. After the last
+   question: a final wave, then the run ends. The pick goes to the server, which grades it; the game
    never knows which target is right. Getting hit costs a heart in
    arcade runs (module runs: armor that recharges, never a game over).
    ══════════════════════════════════════════════════════════════ */
@@ -63,9 +66,9 @@ export class StormScene extends BaseAssessmentScene {
   private enemies: Enemy[] = [];
   private pickups: Pickup[] = [];
   private targets: Target[] = [];
-  private order: string[] = [];
-  private done = new Set<string>();
-  private wave = 0;
+  private wave = 0; // waves started
+  private qnode: { img: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; anchor: string; askedAt: number } | null = null;
+  private portals: { x: number; y: number; kind: Kind; at: number; ring: Phaser.GameObjects.Arc }[] = [];
   private toSpawn: Kind[] = [];
   private spawnAt = 0;
   private waveLive = false; // spawning or fighting
@@ -75,7 +78,6 @@ export class StormScene extends BaseAssessmentScene {
   private powers: Record<Power, number> = { spread: 0, rapid: 0, pierce: 0, shield: 0 };
   private invulnUntil = 0;
   private armor = 3;
-  private askedAt = -99999;
   private finished = false;
   private kills = 0;
   private wasDown = false;
@@ -88,9 +90,7 @@ export class StormScene extends BaseAssessmentScene {
 
   create() {
     this.diff = DIFF[this.difficulty];
-    this.order = [...this.cfg.slots]
-      .sort((a, b) => Number(a.anchor.split("-")[1]) - Number(b.anchor.split("-")[1]))
-      .map((s) => s.anchor);
+    this.timed = true;
 
     /* the arena: a dark server floor with a grid and a glowing edge */
     const g = this.add.graphics().setDepth(-10);
@@ -112,12 +112,9 @@ export class StormScene extends BaseAssessmentScene {
     this.scale.on("resize", this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off("resize", this.onResize, this));
 
-    this.connect(); // replays finished waves into this.done
-    this.wave = this.order.findIndex((a) => !this.done.has(a));
-    if (this.wave < 0) {
-      this.wave = this.order.length;
-      this.finished = true;
-    } else this.time.delayedCall(1200, () => this.startWave());
+    this.connect(); // replays finished questions
+    if (this.allAnswered) this.finished = true;
+    else this.time.delayedCall(1200, () => this.startWave());
     this.hud();
   }
 
@@ -132,26 +129,30 @@ export class StormScene extends BaseAssessmentScene {
     this.fit();
   }
 
-  private get anchor() {
-    return this.order[this.wave] ?? null;
-  }
 
   private hud() {
-    const n = this.order.length;
+    const n = this.questionOrder.length;
     if (this.finished) return this.setStatus("Storm cleared!");
     const ammo = this.time.now < this.reloadUntil ? "reloading…" : `ammo ${this.ammo}/${MAG}`;
     const armor = this.hasLives ? "" : ` · armor ${"●".repeat(this.armor)}${"○".repeat(3 - this.armor)}`;
     const left = this.enemies.length + this.toSpawn.length;
-    const what = this.worldQuestion ? "shoot the right answer" : left ? `malware ${left}` : "wave clear";
-    this.setStatus(`Wave ${Math.min(this.wave + 1, n)}/${n} · ${what} · ${ammo} · threat ${Math.floor(this.threat)}${armor}`);
+    const auto = this.autoOpenIn;
+    const q = this.worldQuestion
+      ? "shoot the right answer"
+      : this.allAnswered
+        ? "final wave!"
+        : this.qnode
+          ? `? node up: shoot it${auto !== null ? ` (opens in ${auto}s)` : ""}`
+          : `next question in ${this.secondsToQuestion}s`;
+    this.setStatus(`Wave ${Math.max(1, this.wave)} · questions ${this.answeredCount}/${n} · ${q} · malware ${left} · ${ammo} · threat ${Math.floor(this.threat)}${armor}`);
   }
 
   /* ───────────────────────────── waves ───────────────────────────── */
 
   private startWave() {
-    if (!this.anchor || this.finished) return;
+    if (this.finished) return;
     const th = this.threat;
-    const n = this.diff.count + Math.floor(th * 2.2) + Math.min(this.wave, 6);
+    const n = this.diff.count + Math.floor(th * 2.2) + Math.min(this.wave, 8) + (this.allAnswered ? 8 : 0);
     const kinds: Kind[] = [];
     for (let i = 0; i < n; i++) {
       const r = Math.random();
@@ -161,26 +162,35 @@ export class StormScene extends BaseAssessmentScene {
       else kinds.push("rusher");
     }
     kinds.push("carrier"); // the big one comes last
+    if (this.allAnswered) kinds.push("carrier");
     this.toSpawn = kinds;
     this.spawnAt = this.time.now + 400;
     this.waveLive = true;
-    this.floatText(`Wave ${this.wave + 1}`, "#ffd9a0", H / 2 + 120);
+    this.wave += 1;
+    this.floatText(this.allAnswered ? "FINAL WAVE" : `Wave ${this.wave}`, "#ffd9a0", H / 2 + 120);
     this.hud();
   }
 
-  private spawn(kind: Kind, at?: { x: number; y: number }) {
-    let x: number;
-    let y: number;
-    if (at) ({ x, y } = at);
-    else {
-      /* from an edge, never right next to you */
-      for (let i = 0; ; i++) {
-        const side = Phaser.Math.Between(0, 3);
-        x = side === 0 ? -20 : side === 1 ? W + 20 : Phaser.Math.Between(20, W - 20);
-        y = side === 2 ? -20 : side === 3 ? H + 20 : Phaser.Math.Between(20, H - 20);
-        if (Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) > 220 || i > 10) break;
-      }
+  /** A warning portal near you; the malware steps out of it a moment later. */
+  private openPortal(kind: Kind) {
+    let x = W / 2;
+    let y = H / 2;
+    for (let i = 0; i < 20; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = Phaser.Math.Between(150, 250);
+      x = this.player.x + Math.cos(a) * d;
+      y = this.player.y + Math.sin(a) * d;
+      if (x > 24 && x < W - 24 && y > 24 && y < H - 24) break;
     }
+    x = Phaser.Math.Clamp(x, 24, W - 24);
+    y = Phaser.Math.Clamp(y, 24, H - 24);
+    const ring = this.add.circle(x, y, kind === "carrier" ? 28 : 14).setStrokeStyle(2, 0xff4d6d, 0.9).setDepth(4);
+    this.tweens.add({ targets: ring, scale: { from: 0.3, to: 1 }, alpha: { from: 1, to: 0.4 }, duration: 700 });
+    this.portals.push({ x, y, kind, at: this.time.now + 750, ring });
+  }
+
+  private spawn(kind: Kind, at: { x: number; y: number }) {
+    const { x, y } = at;
     const st = STATS[kind];
     const hp = Math.round(st.hp * (kind === "carrier" ? 1 + this.threat * 0.25 : 1));
     const img = this.add.image(x, y, st.tex).setDepth(kind === "carrier" ? 7 : 6);
@@ -190,7 +200,41 @@ export class StormScene extends BaseAssessmentScene {
 
   /* ─────────────────────────── answering ─────────────────────────── */
 
+  /** The ? data node: shoot it (or touch it) to call the due question. */
+  private showQNode(anchor: string) {
+    let x = W / 2;
+    let y = H / 2 + 40;
+    for (let i = 0; i < 30; i++) {
+      x = Phaser.Math.Between(60, W - 60);
+      y = Phaser.Math.Between(TARGET_TOP, H - 50);
+      if (Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) > 140) break;
+    }
+    const img = this.add.image(x, y, "ps-target").setDepth(8).setTint(0xffd166);
+    const label = this.add.text(x, y, "?", { fontFamily: "monospace", fontSize: "18px", color: "#ffe7a3", fontStyle: "bold" }).setOrigin(0.5).setDepth(9).setResolution(3);
+    this.tweens.add({ targets: [img, label], scale: { from: 0.85, to: 1.15 }, duration: 420, yoyo: true, repeat: -1 });
+    this.qnode = { img, label, anchor, askedAt: -99999 };
+    this.floatText("A ? node appeared: shoot it when you're ready", "#ffd166", H - 30);
+  }
+
+  private clearQNode() {
+    if (!this.qnode) return;
+    this.tweens.killTweensOf([this.qnode.img, this.qnode.label]);
+    this.qnode.img.destroy();
+    this.qnode.label.destroy();
+    this.qnode = null;
+  }
+
+  private hitQNode() {
+    const q = this.qnode;
+    if (!q || this.time.now - q.askedAt < 2500) return;
+    q.askedAt = this.time.now;
+    burst(this, q.img.x, q.img.y, HEX.warn, 16);
+    this.sfx("power");
+    this.requestQuestion(q.anchor);
+  }
+
   protected onWorldQuestion(q: WorldQuestion) {
+    this.clearQNode();
     for (const s of this.shots) s.img.destroy(); // nothing already in the air can pick a target
     this.shots = [];
     for (const s of this.eshots) s.img.destroy();
@@ -225,12 +269,17 @@ export class StormScene extends BaseAssessmentScene {
   }
 
   protected onAnswerResult(r: WorldAnswerResult) {
-    if (r.final) this.askedAt = Number.POSITIVE_INFINITY; // wait for mark-done; don't ask again
     const picked = this.targets.find((t) => t.choiceId === r.choiceId);
     if (r.correct) {
       if (picked) burst(this, picked.img.x, picked.img.y, HEX.signal, 30);
       this.cameras.main.shake(180, 0.008);
-      this.floatText("Direct hit!", "#00f5a0", H - 30);
+      /* the reward: a shield and a random power-up */
+      const kinds: Power[] = ["spread", "rapid", "pierce"];
+      const bonus = kinds[Phaser.Math.Between(0, 2)];
+      this.powers.shield = 1;
+      this.powers[bonus] = this.time.now + 12000;
+      this.ammo = MAG;
+      this.floatText(`Direct hit! Shield + ${bonus === "rapid" ? "rapid fire" : bonus === "spread" ? "spread shot" : "piercing shots"}`, "#00f5a0", H - 30);
       for (const t of this.targets) this.popTarget(t, t === picked ? HEX.signal : HEX.wire);
       return;
     }
@@ -272,18 +321,16 @@ export class StormScene extends BaseAssessmentScene {
   }
 
   protected onMarkDone(anchor: string, _correct: boolean, animate: boolean) {
-    this.done.add(anchor);
     if (!animate) return; // replay on resume
-    if (anchor !== this.anchor) return;
-    this.wave += 1;
-    this.askedAt = -99999;
-    this.waveLive = false;
-    if (!this.anchor) {
-      this.finished = true;
-      burst(this, this.player.x, this.player.y, HEX.signal, 40);
-      this.floatText("STORM CLEARED!", "#00f5a0", H / 2);
-    } else this.time.delayedCall(1500, () => this.startWave());
+    if (this.qnode?.anchor === anchor) this.clearQNode();
     this.hud();
+  }
+
+  /** Last question answered: one big final wave, then the run ends. */
+  protected onAllAnswered() {
+    this.floatText("All questions answered! Survive the final wave", "#00f5a0", H / 2 + 120);
+    this.toSpawn = [];
+    this.time.delayedCall(800, () => this.startWave());
   }
 
   protected onThreatUp(level: number) {
@@ -371,22 +418,40 @@ export class StormScene extends BaseAssessmentScene {
     this.updateShots(dt, now);
     this.updatePickups(now);
 
-    /* the wave: trickle in; when it's all down, call the question */
+    /* the wave: malware steps out of portals near you */
     const maxAlive = this.diff.alive + Math.floor(this.threat * 1.2);
-    if (this.waveLive && this.toSpawn.length && now >= this.spawnAt && !this.worldQuestion && this.enemies.length < maxAlive) {
+    if (this.waveLive && this.toSpawn.length && now >= this.spawnAt && !this.worldQuestion && this.enemies.length + this.portals.length < maxAlive) {
       const kind = this.toSpawn.shift()!;
       /* the carrier waits until the swarm has thinned */
       if (kind === "carrier" && this.enemies.length > 3) this.toSpawn.unshift(kind);
-      else this.spawn(kind);
+      else this.openPortal(kind);
       this.spawnAt = now + Math.max(220, 900 - this.threat * 70) * Phaser.Math.FloatBetween(0.6, 1.3);
       this.hud();
     }
-    if (this.waveLive && !this.toSpawn.length && !this.enemies.length && this.anchor && !this.done.has(this.anchor) && !this.worldQuestion && now - this.askedAt > 2500) {
-      if (this.askedAt < 0) this.floatText("Wave clear!", "#00f5a0", H / 2 + 120);
-      this.askedAt = now;
-      this.requestQuestion(this.anchor);
+    if (!this.worldQuestion) {
+      for (const pt of this.portals.filter((p) => now >= p.at)) {
+        pt.ring.destroy();
+        this.spawn(pt.kind, { x: pt.x, y: pt.y });
+      }
+      this.portals = this.portals.filter((p) => now < p.at);
+    }
+    /* wave cleared: a short breather, then the next one */
+    if (this.waveLive && !this.toSpawn.length && !this.enemies.length && !this.portals.length) {
+      this.waveLive = false;
+      this.floatText("Wave clear!", "#00f5a0", H / 2 + 120);
+      this.time.delayedCall(2500, () => this.startWave());
+    }
+    /* a question is due: the ? node */
+    const due = this.dueAnchor;
+    if (due && !this.qnode) this.showQNode(due);
+    if (this.qnode && Phaser.Math.Distance.Between(this.qnode.img.x, this.qnode.img.y, this.player.x, this.player.y) < 24) this.hitQNode();
+    if (now - this.hudAt > 500) {
+      this.hudAt = now;
+      this.hud();
     }
   }
+
+  private hudAt = 0;
 
   private reload() {
     this.sfx("reload");
@@ -499,6 +564,11 @@ export class StormScene extends BaseAssessmentScene {
           break;
         }
       } else {
+        if (this.qnode && Math.abs(this.qnode.img.x - s.img.x) < 20 && Math.abs(this.qnode.img.y - s.img.y) < 20) {
+          this.hitQNode();
+          s.img.setData("dead", true);
+          continue;
+        }
         for (const e of this.enemies) {
           if (s.hit.has(e)) continue;
           if (Math.hypot(e.img.x - s.img.x, e.img.y - s.img.y) > STATS[e.kind].r + 3) continue;

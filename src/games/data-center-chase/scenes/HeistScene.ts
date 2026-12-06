@@ -7,12 +7,16 @@ import { T } from "../textures";
 /* ══════════════════════════════════════════════════════════════
    DATA CENTER HEIST
 
-   A stealth game, one floor per question. Sneak from the entrance to
-   the terminal, hack it (E), then pull the drive with the right answer
-   from the lettered bays that light up (stand on one and press E;
-   walking over a bay never picks it). The right drive unlocks the
-   exit; walk out to the next floor. A wrong drive sounds the alarm:
-   the guards rush to you, so hide, then try another.
+   A stealth game. Each floor: grab the 3 gold data drives, then the
+   exit unlocks; walk out to the next floor. Floors don't wait for
+   questions. Every minute or so of play (the pacing setting) the
+   floor's terminal starts blinking: sneak to it and hack it (E) when
+   you're ready (it opens by itself after ~20 s). Lettered bays light
+   up: stand on the right one and press E (walking over a bay never
+   picks it). A right drive sends an EMP: guards and cameras go dark
+   for a few seconds. A wrong drive sounds the alarm: every guard
+   rushes to you, so hide, then try another. After the last question
+   the exit opens: get out to finish.
 
    Guards patrol with flashlight cones. Step into a cone and they chase
    you ("!"); break line of sight and they search ("?") before going
@@ -21,9 +25,10 @@ import { T } from "../textures";
    slow and silent. Stand in a cable closet to hide. Caught = back to
    the entrance (a heart in arcade runs); never a score change.
 
-   Threat: more guards (up to 5), longer and faster cones, security
-   cameras that sweep from threat 3, and from threat 5 searching guards
-   check the closets. The aisles stay wide enough to slip past.
+   Every floor starts with 2 guards and a security camera; a camera
+   that sees you calls every guard to that spot. Threat: more guards
+   (up to 5) and cameras (up to 3), longer and faster cones, and from
+   threat 5 searching guards check the closets. The aisles stay wide enough to slip past.
    ══════════════════════════════════════════════════════════════ */
 
 const GW = 26;
@@ -58,7 +63,7 @@ type Guard = {
   until: number;
   repathAt: number;
 };
-type Camera = { img: Phaser.GameObjects.Image; cone: Phaser.GameObjects.Graphics; x: number; y: number; base: number; t: number };
+type Camera = { img: Phaser.GameObjects.Image; cone: Phaser.GameObjects.Graphics; x: number; y: number; base: number; t: number; alarmed: boolean };
 type Drive = { choiceId: number; letter: string; cell: Cell; img: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; alive: boolean };
 
 const cx = (c: number) => c * T + T / 2;
@@ -75,8 +80,6 @@ export class HeistScene extends BaseAssessmentScene {
   private exitImg!: Phaser.GameObjects.Image;
   private drives: Drive[] = [];
   private prompt!: Phaser.GameObjects.Text;
-  private order: string[] = [];
-  private done = new Set<string>();
   private floor = 0;
   private hidden = false;
   private sneaking = false;
@@ -85,6 +88,10 @@ export class HeistScene extends BaseAssessmentScene {
   private askedAt = -99999;
   private finished = false;
   private exitOpen = false;
+  private loot: { cell: Cell; img: Phaser.GameObjects.Image }[] = [];
+  private lootTaken = 0;
+  private empUntil = 0;
+  private termImg!: Phaser.GameObjects.Image;
   private facing = 0;
   private keyShift!: Phaser.Input.Keyboard.Key;
 
@@ -93,9 +100,7 @@ export class HeistScene extends BaseAssessmentScene {
   }
 
   create() {
-    this.order = [...this.cfg.slots]
-      .sort((a, b) => Number(a.anchor.split("-")[1]) - Number(b.anchor.split("-")[1]))
-      .map((s) => s.anchor);
+    this.timed = true;
     this.keyShift = this.input.keyboard!.addKey("SHIFT");
     this.cameras.main.setBackgroundColor("#04060b");
     this.prompt = this.add
@@ -109,12 +114,7 @@ export class HeistScene extends BaseAssessmentScene {
     this.scale.on("resize", this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off("resize", this.onResize, this));
 
-    this.connect(); // replays finished floors into this.done
-    this.floor = this.order.findIndex((a) => !this.done.has(a));
-    if (this.floor < 0) {
-      this.floor = Math.max(0, this.order.length - 1);
-      this.finished = true;
-    }
+    this.connect(); // replays finished questions
     this.buildFloor();
     this.hud();
   }
@@ -130,21 +130,20 @@ export class HeistScene extends BaseAssessmentScene {
     this.fit();
   }
 
-  private get anchor() {
-    return this.order[this.floor] ?? null;
-  }
-
   private hud() {
-    const n = this.order.length;
+    const n = this.questionOrder.length;
     if (this.finished) return this.setStatus("Heist complete!");
-    const f = `Floor ${Math.min(this.floor + 1, n)}/${n}`;
-    const goal = this.exitOpen
-      ? "reach the exit"
-      : this.worldQuestion
-        ? "pull the right drive (stand on it, E)"
-        : "hack the terminal";
+    const auto = this.autoOpenIn;
+    const goal = this.worldQuestion
+      ? "pull the right drive (stand on it, E)"
+      : this.allAnswered
+        ? "all hacked: get to the exit!"
+        : this.exitOpen
+          ? "exit open: next floor"
+          : `drives ${this.lootTaken}/3`;
+    const q = this.worldQuestion || this.allAnswered ? "" : this.dueAnchor ? ` · terminal blinking: hack it${auto !== null ? ` (${auto}s)` : ""}` : ` · next hack in ${this.secondsToQuestion}s`;
     const me = this.hidden ? " · hidden" : this.sneaking ? " · sneaking" : "";
-    this.setStatus(`${f} · ${goal}${me} · threat ${Math.floor(this.threat)}`);
+    this.setStatus(`Floor ${this.floor + 1} · questions ${this.answeredCount}/${n} · ${goal}${q}${me} · threat ${Math.floor(this.threat)}`);
   }
 
   /* ───────────────────────────── floors ───────────────────────────── */
@@ -222,9 +221,8 @@ export class HeistScene extends BaseAssessmentScene {
       this.closets.push(s);
       this.layer.add(this.add.image(cx(s.c), cy(s.r), "dh-closet"));
     }
-    const term = this.add.image(cx(this.terminal.c), cy(this.terminal.r), "dh-terminal");
-    this.layer.add(term);
-    this.tweens.add({ targets: term, alpha: 0.6, duration: 600, yoyo: true, repeat: -1 });
+    this.termImg = this.add.image(cx(this.terminal.c), cy(this.terminal.r), "dh-terminal").setAlpha(0.35);
+    this.layer.add(this.termImg);
     this.exitImg = this.add.image(cx(EXIT.c), cy(EXIT.r), "dh-exit").setTint(0xff4d6d);
     this.layer.add(this.exitImg);
     this.layer.add(
@@ -234,13 +232,33 @@ export class HeistScene extends BaseAssessmentScene {
     if (!this.player) this.player = this.add.image(0, 0, "dh-thief").setDepth(20);
     this.player.setPosition(cx(ENTRANCE.c), cy(ENTRANCE.r)).setAlpha(1);
 
+    /* 3 gold drives to grab, spread out and away from the entrance */
+    for (const l of this.loot) l.img.destroy();
+    this.loot = [];
+    this.lootTaken = 0;
+    for (let i = 0; i < 3; i++) {
+      let cell = this.randomFloor(8);
+      for (let k = 0; k < 100; k++) {
+        const ok =
+          this.loot.every((l) => Math.abs(l.cell.c - cell.c) + Math.abs(l.cell.r - cell.r) >= 6) &&
+          !this.closets.some((c) => c.c === cell.c && c.r === cell.r) &&
+          !(cell.c === this.terminal.c && cell.r === this.terminal.r) &&
+          !(cell.c === EXIT.c && cell.r === EXIT.r);
+        if (ok) break;
+        cell = this.randomFloor(8);
+      }
+      const img = this.add.image(cx(cell.c), cy(cell.r), "dh-loot").setDepth(7);
+      this.tweens.add({ targets: img, scale: { from: 0.85, to: 1.1 }, duration: 500, yoyo: true, repeat: -1 });
+      this.loot.push({ cell, img });
+    }
+
     if (this.finished) return;
-    /* guards: 1 + threat/2 (max 5), never near the entrance */
-    const n = Math.min(5, 1 + Math.floor(this.threat / 2));
+    /* every floor: 2 guards and a camera to start; more with the threat */
+    const n = Math.min(5, 2 + Math.floor(this.threat / 2));
     for (let i = 0; i < n; i++) this.addGuard();
-    /* cameras from threat 3 */
-    const cams = this.threat >= 3 ? Math.min(3, 1 + Math.floor((this.threat - 3) / 2)) : 0;
+    const cams = Math.min(3, 1 + (this.threat >= 3 ? 1 + Math.floor((this.threat - 3) / 3) : 0));
     for (let i = 0; i < cams; i++) this.addCamera(i);
+    if (this.allAnswered) this.openExit();
     this.floatText(`Floor ${this.floor + 1}`, "#ffd9a0", H / 2);
   }
 
@@ -291,7 +309,7 @@ export class HeistScene extends BaseAssessmentScene {
     const base = top ? Math.PI / 2 : -Math.PI / 2;
     const img = this.add.image(x, y, "dh-camera").setDepth(19).setRotation(base);
     const cone = this.add.graphics().setDepth(5);
-    this.cameras_.push({ img, cone, x, y, base, t: Math.random() * 6 });
+    this.cameras_.push({ img, cone, x, y, base, t: Math.random() * 6, alarmed: false });
   }
 
   /* ───────────────────────────── sight ───────────────────────────── */
@@ -378,16 +396,25 @@ export class HeistScene extends BaseAssessmentScene {
       this.tweens.add({ targets: label, alpha: 1, duration: 200, delay: 120 });
       this.drives.push({ choiceId: ch.id, letter: ch.letter, cell, img, label, alive: true });
     }
+    this.termImg.setAlpha(0.35);
+    this.tweens.killTweensOf(this.termImg);
     this.floatText("Hacked! Pull the right drive", "#7fe4ff", this.player.y - 26);
     this.hud();
   }
 
   protected onAnswerResult(r: WorldAnswerResult) {
-    if (r.final) this.askedAt = Number.POSITIVE_INFINITY; // wait for mark-done; don't ask again
     const picked = this.drives.find((d) => d.choiceId === r.choiceId);
     if (r.correct) {
       if (picked) burst(this, picked.img.x, picked.img.y, HEX.signal, 24);
-      this.floatText("Got it! The exit is open", "#00f5a0", this.player.y - 26);
+      /* the reward: an EMP. Guards and cameras go dark for a moment. */
+      this.empUntil = this.time.now + 6000;
+      for (const g of this.guards) {
+        g.state = "search";
+        g.until = this.time.now + 6000;
+        g.icon.setText("zz").setColor("#7fe4ff");
+      }
+      this.cameras.main.flash(200, 0, 120, 200);
+      this.floatText("EMP! Guards and cameras are down for 6 s", "#00f5a0", this.player.y - 26);
       for (const d of this.drives) this.popDrive(d, d === picked ? HEX.signal : HEX.wire);
       return;
     }
@@ -432,26 +459,29 @@ export class HeistScene extends BaseAssessmentScene {
     this.drives = [];
   }
 
-  protected onMarkDone(anchor: string, _correct: boolean, animate: boolean) {
-    this.done.add(anchor);
+  protected onMarkDone(_anchor: string, _correct: boolean, animate: boolean) {
     if (!animate) return; // replay on resume
-    if (anchor !== this.anchor) return;
     this.askedAt = -99999;
+    this.hud();
+  }
+
+  private openExit() {
+    if (this.exitOpen) return;
     this.exitOpen = true;
     this.exitImg.setTint(0x00f5a0);
     this.tweens.add({ targets: this.exitImg, alpha: 0.5, duration: 400, yoyo: true, repeat: -1 });
-    if (this.floor === this.order.length - 1) {
-      /* the last floor: done the moment the drive is out */
-      this.finished = true;
-      this.floatText("HEIST COMPLETE!", "#00f5a0", H / 2);
-      for (const g of this.guards) g.cone.clear();
-    }
+  }
+
+  /** Last question answered: the exit opens; walking out ends the run. */
+  protected onAllAnswered() {
+    this.openExit();
+    this.floatText("All hacked! Get to the exit", "#00f5a0", H / 2);
     this.hud();
   }
 
   protected onThreatUp(level: number) {
     if (level < 2 || this.finished) return;
-    const what: Record<number, string> = { 2: "a second guard next floor", 3: "cameras next floor", 5: "guards check closets" };
+    const what: Record<number, string> = { 2: "another guard next floor", 3: "another camera next floor", 5: "guards check closets" };
     this.floatText(`Threat ${level}${what[level] ? `: ${what[level]}` : ""}`, "#ffb84d", H - 40);
     this.hud();
   }
@@ -541,19 +571,45 @@ export class HeistScene extends BaseAssessmentScene {
       return;
     }
 
-    /* the terminal */
-    if (!this.exitOpen && this.anchor && !this.done.has(this.anchor) && near(this.terminal, T * 1.3)) {
+    /* gold drives: walk over to grab */
+    for (const l of this.loot) {
+      if (!l.img.visible || !near(l.cell, 14)) continue;
+      l.img.setVisible(false);
+      this.lootTaken += 1;
+      this.sfx("eat");
+      burst(this, l.img.x, l.img.y, 0xffd166, 10);
+      if (this.lootTaken >= 3) {
+        this.openExit();
+        this.floatText("All drives! The exit is open", "#00f5a0", this.player.y - 26);
+      }
+      this.hud();
+    }
+
+    /* the terminal: blinks while a question is due */
+    const due = this.dueAnchor;
+    if (due && !this.tweens.isTweening(this.termImg)) {
+      this.termImg.setAlpha(1);
+      this.tweens.add({ targets: this.termImg, alpha: 0.4, duration: 300, yoyo: true, repeat: -1 });
+    }
+    if (due && near(this.terminal, T * 1.3)) {
       this.prompt.setText(this.cfg.touch ? "Tap Interact to hack" : "E: hack the terminal").setPosition(cx(this.terminal.c), cy(this.terminal.r) + 22).setVisible(true);
       if (press && this.time.now - this.askedAt > 1500) {
         this.askedAt = this.time.now;
-        this.requestQuestion(this.anchor);
+        this.requestQuestion(due);
       }
       return;
     }
     this.prompt.setVisible(false);
 
-    /* the exit: on to the next floor */
+    /* the exit: on to the next floor (or out, once everything is answered) */
     if (this.exitOpen && near(EXIT, 16)) {
+      if (this.allAnswered) {
+        this.finished = true;
+        this.floatText("HEIST COMPLETE!", "#00f5a0", H / 2);
+        for (const g of this.guards) g.cone.clear();
+        this.reachGoal();
+        return;
+      }
       this.floor += 1;
       this.sfx("power");
       this.exitOpen = false;
@@ -579,7 +635,14 @@ export class HeistScene extends BaseAssessmentScene {
     const range = this.coneRange;
     const patrolSp = this.speedFor(42 + th * 3);
     const chaseSp = Math.min(this.speedFor(RUN) * 0.88, this.speedFor(85 + th * 4));
+    const emp = now < this.empUntil;
     for (const g of this.guards) {
+      if (emp) {
+        /* knocked out by the EMP: no sight, no moving */
+        g.cone.clear();
+        g.icon.setPosition(g.img.x, g.img.y - 18);
+        continue;
+      }
       /* see you? */
       const sees = now >= this.invulnUntil && this.sees(g.img.x, g.img.y, g.facing, range);
       if (sees) {
@@ -655,19 +718,27 @@ export class HeistScene extends BaseAssessmentScene {
 
   private updateCameras(dt: number, now: number) {
     const range = 120 + this.threat * 8;
+    const emp = now < this.empUntil;
     for (const cam of this.cameras_) {
+      if (emp) {
+        cam.cone.clear();
+        continue;
+      }
       cam.t += dt;
       const facing = cam.base + Math.sin(cam.t * 0.8) * 0.9;
       cam.img.setRotation(facing);
       const sees = now >= this.invulnUntil && this.sees(cam.x, cam.y, facing, range);
       this.drawCone(cam.cone, cam.x, cam.y, facing, range, sees ? 0xff4d6d : 0x7fe4ff, sees ? 0.25 : 0.1);
+      cam.img.setTint(sees ? 0xff4d6d : 0xffffff);
       if (sees) {
-        /* the two nearest guards come running */
-        const near = [...this.guards]
-          .sort((a, b) => Phaser.Math.Distance.Between(a.img.x, a.img.y, this.player.x, this.player.y) - Phaser.Math.Distance.Between(b.img.x, b.img.y, this.player.x, this.player.y))
-          .slice(0, 2);
-        for (const g of near) this.alert(g, { x: this.player.x, y: this.player.y }, "investigate");
-      }
+        /* the camera calls every guard to where it saw you */
+        if (!cam.alarmed) {
+          cam.alarmed = true;
+          this.sfx("alarm");
+          this.floatText("Camera spotted you! Guards incoming", "#ff4d6d", cam.y + (cam.base > 0 ? 40 : -40));
+        }
+        for (const g of this.guards) this.alert(g, { x: this.player.x, y: this.player.y }, "investigate");
+      } else cam.alarmed = false;
     }
   }
 

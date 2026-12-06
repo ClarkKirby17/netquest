@@ -1,15 +1,22 @@
 import { and, count, eq, lt } from "drizzle-orm";
-import { Database, Trash2 } from "lucide-react";
+import { Database, RotateCcw, Trash2 } from "lucide-react";
 import {
   db, users, studentProfiles, modules, lessons, gameSessions, gameScores,
   notifications, auditLogs, verificationCodes, passwordResets, cliMissions } from "@/db";
 import { requireRole } from "@/lib/guard";
 import { Card, CardHead, PageHead, StatTile, Table, Th, Td } from "@/components/ui";
-import { runPurge } from "../actions";
+import { resetAllProgress, runPurge } from "../actions";
+import { FlashBanner } from "@/components/game-assessments/FlashBanner";
+import { inputCx, labelCx } from "@/components/game-assessments/styles";
 import SubmitButton from "@/components/ui/SubmitButton";
 
-export default async function MaintenancePage() {
+export default async function MaintenancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ saved?: string; error?: string }>;
+}) {
   await requireRole("superadmin");
+  const sp = await searchParams;
 
   /* Sequential on purpose — see the note in lib/reports.ts. These are
      count(*) over small tables, so the total cost is a rounding error
@@ -67,8 +74,10 @@ export default async function MaintenancePage() {
       <PageHead
         eyebrow="system"
         title="Database maintenance"
-        sub="Row counts and safe cleanups. Nothing here touches learning progress or scores."
+        sub="Row counts and safe cleanups. Only the reset at the bottom touches learning progress or scores."
       />
+
+      <FlashBanner saved={sp.saved} error={sp.error} />
 
       <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile icon={Database} label="Total users" value={userCount} />
@@ -122,6 +131,32 @@ export default async function MaintenancePage() {
           </div>
         </Card>
       </div>
+
+      <Card className="mt-4 p-5">
+        <h2 className="text-[.95rem] font-semibold text-[var(--color-alert)]">Reset all student progress</h2>
+        <p className="mt-1 max-w-2xl text-sm text-[var(--color-muted)]">
+          Puts all {studentCount} student{studentCount === 1 ? "" : "s"} back to a fresh account: lessons and modules start over
+          (only module 1 is open), game attempts and arcade runs are erased, XP goes to 0 (level 1), and badges, streaks,
+          leaderboard points and notifications are cleared. Accounts, sections and everything admins made (modules, lessons,
+          games, questions) are kept. This can&apos;t be undone.
+        </p>
+        <form action={resetAllProgress} className="mt-4 flex flex-wrap items-end gap-3">
+          <div>
+            <label htmlFor="reset-confirm" className={labelCx}>Type RESET to confirm</label>
+            <input
+              id="reset-confirm"
+              name="confirm"
+              autoComplete="off"
+              required
+              pattern="RESET"
+              className={inputCx}
+            />
+          </div>
+          <SubmitButton className="btn border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)]">
+            <RotateCcw size={14} /> Reset everyone&apos;s progress
+          </SubmitButton>
+        </form>
+      </Card>
     </>
   );
 }

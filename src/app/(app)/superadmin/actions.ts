@@ -1,10 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
-import { and, count, eq, lt, sql } from "drizzle-orm";
+import { and, count, eq, inArray, lt, sql } from "drizzle-orm";
 import {
   db, users, auditLogs, notifications, verificationCodes, passwordResets,
+  lessonProgress, moduleProgress, lessonCheckResults, quizAttempts, gamification,
+  userBadges, gameScores, gameSessions, gameAssessmentProgress, studentProfiles,
 } from "@/db";
 import { requireRole } from "@/lib/guard";
 import { setSetting, type SettingKey } from "@/lib/settings";
@@ -203,4 +206,55 @@ export async function runPurge(formData: FormData) {
     event: "maintenance.purge", userId: me.userId, userRole: "superadmin", details: key,
   });
   revalidatePath("/superadmin/maintenance");
+}
+
+/* ───────────────────── reset all student progress ─────────────────────
+   Puts every student back to a fresh account: no lessons read, no
+   modules completed, no game attempts, no arcade runs, 0 XP / level 1,
+   no badges, 0 leaderboard points, empty notifications. Their accounts,
+   sections and instructors stay, and nothing an admin made (modules,
+   lessons, games, questions) is touched. Staff previews are kept. */
+
+export async function resetAllProgress(formData: FormData) {
+  const me = await requireRole("superadmin");
+  const back = "/superadmin/maintenance";
+  if (String(formData.get("confirm") ?? "").trim() !== "RESET") {
+    redirect(`${back}?error=${encodeURIComponent("Type RESET to confirm.")}`);
+  }
+
+  const students = db.select({ id: users.id }).from(users).where(eq(users.role, "student"));
+  const [{ n }] = await db.select({ n: count() }).from(users).where(eq(users.role, "student"));
+
+  /* One transaction: either every table is reset or none is. Sequential
+     statements on purpose (see the pooling note in db/index.ts). */
+  await db.transaction(async (tx) => {
+    /* Sessions first: their answers and interruptions cascade. */
+    await tx.delete(gameSessions).where(inArray(gameSessions.userId, students));
+    await tx.delete(gameAssessmentProgress).where(inArray(gameAssessmentProgress.userId, students));
+    await tx.delete(gameScores).where(inArray(gameScores.userId, students));
+    await tx.delete(lessonCheckResults).where(inArray(lessonCheckResults.userId, students));
+    await tx.delete(lessonProgress).where(inArray(lessonProgress.userId, students));
+    await tx.delete(moduleProgress).where(inArray(moduleProgress.userId, students));
+    await tx.delete(quizAttempts).where(inArray(quizAttempts.userId, students));
+    await tx.delete(userBadges).where(inArray(userBadges.userId, students));
+    await tx.delete(notifications).where(inArray(notifications.userId, students));
+    await tx
+      .update(gamification)
+      .set({ xp: 0, level: 1, streakDays: 0, bestStreak: 0, lastActivityDate: null })
+      .where(inArray(gamification.userId, students));
+    await tx
+      .update(studentProfiles)
+      .set({ totalPoints: 0, badgeCount: 0 })
+      .where(inArray(studentProfiles.userId, students));
+  });
+
+  await db.insert(auditLogs).values({
+    event: "maintenance.reset_all_progress",
+    userId: me.userId,
+    userRole: "superadmin",
+    details: `${Number(n)} student(s)`,
+  });
+
+  revalidatePath("/", "layout");
+  redirect(`${back}?saved=${encodeURIComponent(`Reset done: ${Number(n)} student account(s) are back to a fresh start.`)}`);
 }

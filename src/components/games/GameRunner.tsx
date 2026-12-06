@@ -401,6 +401,15 @@ export default function GameRunner({
       setDone(next);
       const count = Object.keys(next).length;
       if (count >= total && endsWhen === "all-answered") {
+        if (GAMES[game].timedQuestions) {
+          /* Timed games end like a game: a short final stretch, then the scene
+             reports "complete". If it never does, finish anyway. */
+          setToast("All questions answered! Final stretch…");
+          window.setTimeout(() => {
+            if (live.current.phase === "playing") void finishRef.current();
+          }, 40_000);
+          return true;
+        }
         void finishRef.current();
         return true;
       }
@@ -409,7 +418,7 @@ export default function GameRunner({
       }
       return false;
     },
-    [bridge, endsWhen, requiredCount, total]
+    [bridge, endsWhen, requiredCount, total, game]
   );
 
   /* In-game answering: send a pick, pass the verdict back to the game. */

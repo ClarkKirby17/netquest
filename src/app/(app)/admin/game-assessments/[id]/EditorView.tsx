@@ -176,27 +176,28 @@ export async function GameAssessmentEditorView({ params, searchParams }: EditorP
 
             <Card className="p-5">
               <h2 className="text-[.95rem] font-semibold text-[var(--color-alert)]">Danger zone</h2>
-              {realSessions > 0 ? (
-                <p className="mt-1 text-sm text-[var(--color-muted)]">
-                  Students have played this assessment, so it can&apos;t be deleted. Their attempts are kept.
-                  {published && " Unpublish it to hide it from students."}
+              <p className="mt-1 text-sm text-[var(--color-muted)]">
+                Deletes this assessment and its questions. The module and its lessons are kept.
+              </p>
+              {realSessions > 0 && (
+                <p className="mt-2 rounded-[8px] border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] px-3 py-2 text-sm text-[var(--color-alert)]">
+                  Students have played it: their {realSessions} session{realSessions === 1 ? "" : "s"} and scores on this game will be erased
+                  for good. XP they already earned and modules they already completed are kept.
                 </p>
-              ) : (
-                <>
-                  <p className="mt-1 text-sm text-[var(--color-muted)]">
-                    Deletes this assessment and its questions. The module and its lessons are kept.
-                    {published && " Students who finished the lessons but were waiting on this game will have the module marked complete."}
-                  </p>
-                  <form action={deleteAssessment} className="mt-4 space-y-2">
-                    <input type="hidden" name="id" value={a.id} />
-                    <label htmlFor="confirm" className={labelCx}>Type DELETE to confirm</label>
-                    <input id="confirm" name="confirm" autoComplete="off" required pattern="DELETE" className={inputCx} />
-                    <SubmitButton className="btn border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)]">
-                      Delete assessment
-                    </SubmitButton>
-                  </form>
-                </>
               )}
+              {published && (
+                <p className="mt-2 text-sm text-[var(--color-muted)]">
+                  Until the module gets a new published game, students can read its lessons but can&apos;t complete it, so the next module stays locked.
+                </p>
+              )}
+              <form action={deleteAssessment} className="mt-4 space-y-2">
+                <input type="hidden" name="id" value={a.id} />
+                <label htmlFor="confirm" className={labelCx}>Type DELETE to confirm</label>
+                <input id="confirm" name="confirm" autoComplete="off" required pattern="DELETE" className={inputCx} />
+                <SubmitButton className="btn border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)]">
+                  {realSessions > 0 ? "Delete assessment and attempts" : "Delete assessment"}
+                </SubmitButton>
+              </form>
             </Card>
           </div>
         </div>

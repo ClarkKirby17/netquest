@@ -6,18 +6,24 @@ import { burst, HEX } from "../../core/art";
 /* ══════════════════════════════════════════════════════════════
    PING PONG
 
-   Pong against a router, one question per rally. Move your paddle
-   (↑/↓, W/S or the joystick) and return the ping. Each return charges
-   the rally; slip one past the router and it's fully charged. Then
-   the router steps aside, the ball docks on your paddle and lettered
-   goals open in its wall (below the question banner). Line up with a
-   letter and press Space: the ball flies straight across and can only
-   land in the goal in front of you. Miss the ball in a rally and it
-   costs a heart in arcade runs. The pick goes to the server, which
-   grades it; the game never knows which goal is right.
+   Pong against a router that actually plays: it reads where the ball
+   will land (wall bounces included), aims its returns away from your
+   paddle and smashes now and then. Move your paddle (↑/↓, W/S or the
+   joystick); where the ball meets it sets the angle. Win points, don't
+   miss: a missed ball costs a heart in arcade runs. Every 5 points you
+   win, the router levels up.
 
-   Threat: faster ball, a sharper router, a shorter paddle, and from
-   threat 6 a second ball (a ping flood).
+   Questions don't interrupt rallies. Every minute or so of play (the
+   pacing setting) a question waits for the next break between points
+   (or opens by itself after ~20 s). The router steps aside, the ball
+   docks on your paddle and lettered goals open in its wall (below the
+   question banner). Line up and press Space: the shot flies straight
+   and can only enter the goal in front of you. A right answer scores a
+   point and slows the router for the next rally. The pick goes to the
+   server. After the last question: a final 20-second rally.
+
+   Threat: faster ball, a sharper router, a shorter paddle, bumpers in
+   the middle from threat 4 and a second ball from threat 6.
    ══════════════════════════════════════════════════════════════ */
 
 const W = 480;
@@ -30,40 +36,36 @@ const WALL = 10; // top/bottom wall thickness
 const GOAL_TOP = 220; // goals sit below the question banner
 const GOAL_BOTTOM = H - WALL - 8;
 const DIFF = {
-  easy: { speed: 250, need: 4, ai: 150 },
-  medium: { speed: 285, need: 5, ai: 185 },
-  hard: { speed: 320, need: 6, ai: 220 },
+  easy: { speed: 250, ai: 175, err: 26, read: 0.55 },
+  medium: { speed: 285, ai: 215, err: 15, read: 0.42 },
+  hard: { speed: 320, ai: 255, err: 8, read: 0.3 },
 } as const;
 
 type Ball = { img: Phaser.GameObjects.Image; vx: number; vy: number; extra: boolean };
-type Goal = {
-  choiceId: number;
-  y: number;
-  h: number;
-  frame: Phaser.GameObjects.Rectangle;
-  label: Phaser.GameObjects.Text;
-  alive: boolean;
-};
+type Goal = { choiceId: number; y: number; h: number; frame: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text; alive: boolean };
+type Bumper = { img: Phaser.GameObjects.Arc; x: number; baseY: number; t: number };
 type Mode = "serve" | "rally" | "shot";
 
 export class PongScene extends BaseAssessmentScene {
   private paddle!: Phaser.GameObjects.Image;
   private router!: Phaser.GameObjects.Image;
   private balls: Ball[] = [];
+  private bumpers: Bumper[] = [];
   private mode: Mode = "serve";
   private serveAt = 0;
   private goals: Goal[] = [];
-  private order: string[] = [];
-  private done = new Set<string>();
-  private rally = 0;
-  private charge = 0; // returns this rally
+  private you = 0;
+  private them = 0;
+  private level = 0; // router level: +1 every 5 points you win
+  private slowUntil = 0; // router slowed (a right answer)
   private askedAt = -99999;
   private finished = false;
   private extraAt = 0;
-  private routerAim = 0; // where the router is trying to be
-  private routerErr = 0; // how far off it guesses
+  private routerAim = H / 2;
+  private routerErr = 0;
   private paddleH = PADDLE_H;
   private t = 0;
+  private hudAt = 0;
   private diff: (typeof DIFF)[keyof typeof DIFF] = DIFF.easy;
 
   constructor(bridge: GameBridge, cfg: BootConfig) {
@@ -71,10 +73,8 @@ export class PongScene extends BaseAssessmentScene {
   }
 
   create() {
+    this.timed = true;
     this.diff = DIFF[this.difficulty];
-    this.order = [...this.cfg.slots]
-      .sort((a, b) => Number(a.anchor.split("-")[1]) - Number(b.anchor.split("-")[1]))
-      .map((s) => s.anchor);
 
     /* the court: dark, a dashed net, glowing walls */
     const g = this.add.graphics().setDepth(-10);
@@ -86,18 +86,12 @@ export class PongScene extends BaseAssessmentScene {
 
     this.paddle = this.add.image(PLAYER_X, H / 2 + 60, "pp-paddle").setDepth(10);
     this.router = this.add.image(ROUTER_X, H / 2, "pp-router").setDepth(10);
-    this.routerAim = H / 2;
 
     this.fit();
     this.scale.on("resize", this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off("resize", this.onResize, this));
 
-    this.connect(); // replays finished rallies into this.done
-    this.rally = this.order.findIndex((a) => !this.done.has(a));
-    if (this.rally < 0) {
-      this.rally = this.order.length;
-      this.finished = true;
-    }
+    this.connect();
     this.addBall(false);
     this.dock();
     this.hud();
@@ -114,24 +108,26 @@ export class PongScene extends BaseAssessmentScene {
     this.fit();
   }
 
-  private get anchor() {
-    return this.order[this.rally] ?? null;
-  }
-
   private get main() {
     return this.balls.find((b) => !b.extra)!;
   }
 
   private hud() {
-    const n = this.order.length;
-    if (this.finished) return this.setStatus("Match won!");
-    const r = `Rally ${Math.min(this.rally + 1, n)}/${n} · threat ${Math.floor(this.threat)}`;
-    if (this.worldQuestion) return this.setStatus(`${r} · line up with a goal, press Space`);
-    this.setStatus(`${r} · returns ${Math.min(this.charge, this.diff.need)}/${this.diff.need}`);
+    const n = this.questionOrder.length;
+    if (this.finished) return this.setStatus(`Match over · ${this.you}–${this.them}`);
+    const auto = this.autoOpenIn;
+    const q = this.worldQuestion
+      ? "line up with a goal, press Space"
+      : this.allAnswered
+        ? "final rally!"
+        : this.dueAnchor
+          ? `question after this point${auto !== null ? ` (${auto}s)` : ""}`
+          : `next question in ${this.secondsToQuestion}s`;
+    this.setStatus(`You ${this.you} – ${this.them} Router (lv ${this.level + 1}) · questions ${this.answeredCount}/${n} · ${q} · threat ${Math.floor(this.threat)}`);
   }
 
   private get ballSpeed() {
-    return this.speedFor(this.diff.speed) * (1 + this.threat * 0.05);
+    return this.speedFor(this.diff.speed) * (1 + this.threat * 0.05 + this.level * 0.03);
   }
 
   private addBall(extra: boolean) {
@@ -140,7 +136,6 @@ export class PongScene extends BaseAssessmentScene {
     const ball: Ball = { img, vx: 0, vy: 0, extra };
     this.balls.push(ball);
     if (extra) {
-      /* a flood ping comes in from the router's side */
       const a = Phaser.Math.FloatBetween(-0.5, 0.5);
       ball.vx = -Math.cos(a) * this.ballSpeed * 0.9;
       ball.vy = Math.sin(a) * this.ballSpeed * 0.9;
@@ -150,7 +145,7 @@ export class PongScene extends BaseAssessmentScene {
     return ball;
   }
 
-  /** The ball sits on your paddle until you serve (Space, or by itself in a rally). */
+  /** The ball sits on your paddle until you serve (Space, or by itself). */
   private dock() {
     this.mode = "serve";
     this.serveAt = this.time.now + 1300;
@@ -169,20 +164,32 @@ export class PongScene extends BaseAssessmentScene {
     this.routerErr = this.newErr();
   }
 
-  /** How far off the router guesses: less as the threat rises. */
+  /** How far off the router guesses: less with difficulty, threat and level. */
   private newErr() {
-    const spread = Math.max(6, 46 - this.threat * 4);
+    const spread = Math.max(3, this.diff.err * (1 - this.threat * 0.06 - this.level * 0.08)) * (this.time.now < this.slowUntil ? 2.5 : 1);
     return Phaser.Math.FloatBetween(-spread, spread);
+  }
+
+  /** Where a ball moving right will cross the router's line (wall bounces included). */
+  private predictY(b: Ball) {
+    if (b.vx <= 0) return H / 2;
+    const tHit = (ROUTER_X - 7 - b.img.x) / b.vx;
+    let y = b.img.y + b.vy * tHit;
+    const top = WALL + BALL_R;
+    const span = H - WALL - BALL_R - top;
+    y -= top;
+    const m = ((y % (2 * span)) + 2 * span) % (2 * span);
+    return top + (m <= span ? m : 2 * span - m);
   }
 
   /* ─────────────────────────── answering ─────────────────────────── */
 
   protected onWorldQuestion(q: WorldQuestion) {
-    /* clear the court: extra pings vanish, the ball docks, the router steps aside */
     for (const b of this.balls) if (b.extra) b.img.destroy();
     this.balls = this.balls.filter((b) => !b.extra);
     this.dock();
     this.tweens.add({ targets: this.router, alpha: 0, x: W + 20, duration: 300 });
+    for (const bp of this.bumpers) bp.img.setAlpha(0.15);
     this.clearGoals();
     const n = q.choices.length;
     const slot = (GOAL_BOTTOM - GOAL_TOP) / n;
@@ -204,16 +211,18 @@ export class PongScene extends BaseAssessmentScene {
   }
 
   protected onAnswerResult(r: WorldAnswerResult) {
-    if (r.final) this.askedAt = Number.POSITIVE_INFINITY; // wait for mark-done; don't ask again
     const picked = this.goals.find((g) => g.choiceId === r.choiceId);
     if (r.correct) {
       if (picked) {
         burst(this, W - 16, picked.y, HEX.signal, 30);
         picked.frame.setStrokeStyle(3, 0x00f5a0);
       }
+      this.you += 1;
+      this.slowUntil = this.time.now + 15000;
       this.cameras.main.shake(180, 0.008);
-      this.floatText("Ace!", "#00f5a0");
+      this.floatText("Ace! +1 point, the router is dazed", "#00f5a0");
       for (const g of this.goals) this.popGoal(g, g === picked ? HEX.signal : HEX.wire);
+      this.hud();
       return;
     }
     if (picked) {
@@ -235,6 +244,7 @@ export class PongScene extends BaseAssessmentScene {
   protected onQuestionClosed() {
     this.clearGoals();
     this.tweens.add({ targets: this.router, alpha: 1, x: ROUTER_X, duration: 300 });
+    for (const bp of this.bumpers) bp.img.setAlpha(1);
     if (this.mode === "shot") this.dock();
     this.hud();
   }
@@ -255,29 +265,29 @@ export class PongScene extends BaseAssessmentScene {
     this.goals = [];
   }
 
-  protected onMarkDone(anchor: string, _correct: boolean, animate: boolean) {
-    this.done.add(anchor);
+  protected onMarkDone(_anchor: string, _correct: boolean, animate: boolean) {
     if (!animate) return; // replay on resume
-    if (anchor !== this.anchor) return;
-    this.rally += 1;
-    this.charge = 0;
     this.askedAt = -99999;
-    if (!this.anchor) {
-      this.finished = true;
-      for (const b of this.balls) b.img.setVisible(false);
-      burst(this, W / 2, H / 2, HEX.signal, 40);
-      this.floatText("MATCH WON!", "#00f5a0", H / 2);
-    } else {
-      this.dock();
-      this.floatText(`Rally ${this.rally + 1}`, "#ffd9a0");
-    }
+    this.hud();
+  }
+
+  protected onAllAnswered() {
+    this.floatText("All answered! Final rally: 20 seconds", "#00f5a0", H / 2);
     this.hud();
   }
 
   protected onThreatUp(level: number) {
     if (level >= 2 && !this.finished)
-      this.floatText(level === 6 ? "Threat 6: ping floods" : `Threat level ${level}: faster`, "#ffb84d", H - 110);
+      this.floatText(level === 4 ? "Threat 4: bumpers!" : level === 6 ? "Threat 6: ping floods" : `Threat level ${level}: faster`, "#ffb84d", H - 110);
+    if (level >= 4 && this.bumpers.length < (level >= 7 ? 2 : 1)) this.addBumper();
     this.hud();
+  }
+
+  private addBumper() {
+    const i = this.bumpers.length;
+    const x = W / 2 + (i === 0 ? -40 : 50);
+    const img = this.add.circle(x, H / 2, 14, 0x3e1322).setStrokeStyle(3, 0xff4d6d).setDepth(9);
+    this.bumpers.push({ img, x, baseY: H / 2, t: i * 2 });
   }
 
   private floatText(msg: string, color: string, y = H - 70) {
@@ -302,13 +312,14 @@ export class PongScene extends BaseAssessmentScene {
     this.paddle.setScale(1, this.paddleH / PADDLE_H);
     const mv = this.moveVector();
     const half = this.paddleH / 2;
-    this.paddle.y = Phaser.Math.Clamp(this.paddle.y + mv.y * this.speedFor(330) * dt, WALL + half, H - WALL - half);
+    this.paddle.y = Phaser.Math.Clamp(this.paddle.y + mv.y * this.speedFor(340) * dt, WALL + half, H - WALL - half);
 
     const answering = Boolean(this.worldQuestion) && this.goals.some((g) => g.alive);
     const pressed = this.interactPressed();
 
     if (this.mode === "serve") {
       this.main.img.setPosition(PLAYER_X + 14, this.paddle.y);
+      const due = this.dueAnchor;
       if (answering) {
         if (pressed && !this.answerPending) {
           /* a straight shot: only the goal in front of you can take it */
@@ -316,13 +327,26 @@ export class PongScene extends BaseAssessmentScene {
           this.main.vx = 560;
           this.main.vy = 0;
         }
+      } else if (due && !this.worldQuestion) {
+        /* a break between points: the waiting question opens now */
+        if (now - this.askedAt > 2500) {
+          this.askedAt = now;
+          this.requestQuestion(due);
+        }
       } else if (!this.worldQuestion && (pressed || now >= this.serveAt)) this.serve();
     }
 
-    if (!this.worldQuestion) this.moveRouter(dt);
+    if (!this.worldQuestion) {
+      this.moveRouter(dt);
+      for (const bp of this.bumpers) {
+        bp.t += dt;
+        bp.img.y = bp.baseY + Math.sin(bp.t * 0.9) * 140;
+      }
+    }
 
     for (const b of [...this.balls]) {
       if (this.mode === "serve" && !b.extra) continue;
+      if (this.worldQuestion && b.extra) continue;
       const steps = Math.max(1, Math.ceil((Math.hypot(b.vx, b.vy) * dt) / 6));
       for (let i = 0; i < steps; i++) if (!this.stepBall(b, dt / steps)) break;
     }
@@ -333,18 +357,19 @@ export class PongScene extends BaseAssessmentScene {
       this.addBall(true);
     }
 
-    /* charged: call this rally's question (again after a pause if refused) */
-    if (this.charge >= this.diff.need && !this.worldQuestion && this.anchor && !this.done.has(this.anchor) && now - this.askedAt > 2500) {
-      this.askedAt = now;
-      this.requestQuestion(this.anchor);
+    if (now - this.hudAt > 500) {
+      this.hudAt = now;
+      this.hud();
     }
   }
 
   private moveRouter(dt: number) {
-    /* it tracks the ball coming its way (with a guess error); otherwise drifts to the middle */
-    const incoming = this.balls.filter((b) => b.vx > 0).sort((a, b) => b.img.x - a.img.x)[0];
-    this.routerAim = incoming ? incoming.img.y + this.routerErr : H / 2;
-    const sp = (this.diff.ai + this.threat * 22) * dt;
+    /* it reads the ball once it's past its reaction line; otherwise it drifts to the middle */
+    const read = W * Math.max(0.12, this.diff.read - this.threat * 0.02 - this.level * 0.03);
+    const incoming = this.balls.filter((b) => b.vx > 0 && b.img.x > read).sort((a, b) => b.img.x - a.img.x)[0];
+    this.routerAim = incoming ? this.predictY(incoming) + this.routerErr : H / 2;
+    const slow = this.time.now < this.slowUntil ? 0.7 : 1;
+    const sp = (this.diff.ai + this.threat * 15 + this.level * 18) * slow * dt;
     const dy = Phaser.Math.Clamp(this.routerAim - this.router.y, -sp, sp);
     this.router.y = Phaser.Math.Clamp(this.router.y + dy, WALL + PADDLE_H / 2, H - WALL - PADDLE_H / 2);
   }
@@ -362,11 +387,11 @@ export class PongScene extends BaseAssessmentScene {
           if (goal && this.worldQuestion && this.pickAnswer(goal.choiceId)) {
             goal.frame.setFillStyle(0xffffff, 0.6);
             this.time.delayedCall(140, () => goal.frame.active && goal.frame.setFillStyle(0x08202e));
-          } else burst(this, W - 26, img.y, HEX.wire, 6); // the wall: comes back
+          } else burst(this, W - 26, img.y, HEX.wire, 6);
           b.vx = -420;
         }
       } else if (img.x <= PLAYER_X + 14) {
-        this.dock(); // back on the paddle, no penalty in a question
+        this.dock();
         return false;
       }
       return true;
@@ -382,57 +407,86 @@ export class PongScene extends BaseAssessmentScene {
       b.vy = -Math.abs(b.vy);
     }
 
+    /* bumpers bounce it off at an angle */
+    for (const bp of this.bumpers) {
+      const dx = img.x - bp.img.x;
+      const dy = img.y - bp.img.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 14 + BALL_R && d > 0) {
+        const nx = dx / d;
+        const ny = dy / d;
+        const dot = b.vx * nx + b.vy * ny;
+        if (dot < 0) {
+          b.vx -= 2 * dot * nx;
+          b.vy -= 2 * dot * ny;
+          img.x = bp.img.x + nx * (14 + BALL_R + 1);
+          img.y = bp.img.y + ny * (14 + BALL_R + 1);
+          this.sfx("bounce");
+          burst(this, img.x, img.y, HEX.alert, 4);
+        }
+      }
+    }
+
     /* your paddle: angle from where it lands; each return speeds the ball a little */
     if (b.vx < 0 && img.x - BALL_R <= PLAYER_X + 6 && img.x > PLAYER_X - 6 && Math.abs(img.y - this.paddle.y) < this.paddleH / 2 + BALL_R) {
       const off = Phaser.Math.Clamp((img.y - this.paddle.y) / (this.paddleH / 2), -1, 1);
-      const sp = Math.min(Math.hypot(b.vx, b.vy) * 1.04, this.ballSpeed * 1.6);
+      const sp = Math.min(Math.hypot(b.vx, b.vy) * 1.04, this.ballSpeed * 1.7);
       const a = off * Phaser.Math.DegToRad(55);
       b.vx = Math.cos(a) * sp;
       b.vy = Math.sin(a) * sp;
       img.x = PLAYER_X + 6 + BALL_R;
       burst(this, img.x, img.y, HEX.signal, 4);
       this.sfx("bounce");
-      if (!b.extra) {
-        this.charge += 1;
-        this.routerErr = this.newErr();
-        if (this.charge === this.diff.need) this.floatText("Charged! Question incoming", "#00f5a0", H - 120);
-        this.hud();
-      }
+      this.routerErr = this.newErr();
       return true;
     }
 
-    /* the router's paddle */
+    /* the router's paddle: it aims away from you, and sometimes smashes */
     if (b.vx > 0 && img.x + BALL_R >= ROUTER_X - 7 && img.x < ROUTER_X + 7 && Math.abs(img.y - this.router.y) < PADDLE_H / 2 + BALL_R) {
-      const off = Phaser.Math.Clamp((img.y - this.router.y) / (PADDLE_H / 2), -1, 1);
       const sp = Math.hypot(b.vx, b.vy);
-      const a = off * Phaser.Math.DegToRad(50);
-      b.vx = -Math.cos(a) * sp;
-      b.vy = Math.sin(a) * sp;
+      /* aim for the side of the court farther from your paddle */
+      const target = this.paddle.y < H / 2 ? Phaser.Math.Between(H / 2 + 60, H - 40) : Phaser.Math.Between(40, H / 2 - 60);
+      const tooSmart = Math.random() < 0.35 + this.threat * 0.04 + this.level * 0.05;
+      const ty = tooSmart ? target : Phaser.Math.Between(60, H - 60);
+      let a = Math.atan2(ty - img.y, -(ROUTER_X - PLAYER_X));
+      /* keep the angle playable */
+      const dev = Phaser.Math.Angle.Wrap(a - Math.PI);
+      a = Math.PI + Phaser.Math.Clamp(dev, -0.85, 0.85);
+      const smash = Math.random() < 0.1 + this.threat * 0.03 + this.level * 0.04;
+      const out = Math.min(sp * (smash ? 1.25 : 1.02), this.ballSpeed * 1.8);
+      b.vx = Math.cos(a) * out;
+      b.vy = Math.sin(a) * out;
       img.x = ROUTER_X - 7 - BALL_R;
-      burst(this, img.x, img.y, HEX.alert, 4);
+      burst(this, img.x, img.y, smash ? HEX.warn : HEX.alert, smash ? 10 : 4);
       this.sfx("bounce");
+      if (smash) this.floatText("SMASH!", "#ffb84d", H / 2);
       return true;
     }
 
-    /* past the router: your point, fully charged */
+    /* past the router: your point */
     if (img.x > W + 10) {
       burst(this, W - 6, img.y, HEX.signal, 16);
       if (b.extra) return this.dropExtra(b);
-      this.floatText("Past the router!", "#00f5a0");
+      this.you += 1;
       this.sfx("power");
-      this.charge = Math.max(this.charge, this.diff.need);
+      if (this.you % 5 === 0) {
+        this.level += 1;
+        this.floatText(`Point! The router levels up (lv ${this.level + 1})`, "#ffb84d");
+      } else this.floatText("Point!", "#00f5a0");
       this.hud();
       this.dock();
       return false;
     }
 
-    /* past you: a heart in arcade runs */
+    /* past you: their point, a heart in arcade runs */
     if (img.x < -10) {
       this.loseLife("miss");
       burst(this, 6, img.y, HEX.alert, 16);
       this.cameras.main.shake(140, 0.006);
       if (b.extra) return this.dropExtra(b);
+      this.them += 1;
       this.floatText(this.hasLives ? "Missed! −1 heart" : "Missed!", "#ff8aa0");
+      this.hud();
       this.dock();
       return false;
     }

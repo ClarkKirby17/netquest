@@ -93,6 +93,15 @@ export default async function ModuleLessonsPage({ params }: { params: Promise<{ 
           <GameAssessmentCard game={game} />
         </div>
       )}
+      {!game && card.state !== "completed" && rows.length > 0 && (
+        <Card className="mt-4 p-5">
+          <h2 className="text-[.95rem] font-semibold">Game assessment</h2>
+          <p className="mt-1 text-sm text-[var(--color-muted)]">
+            This module&apos;s game assessment isn&apos;t ready yet. You can read every lesson now; the module is
+            completed (and the next one unlocks) once the game is published and you pass it.
+          </p>
+        </Card>
+      )}
     </>
   );
-}
+}

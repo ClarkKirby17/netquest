@@ -52,7 +52,19 @@ type Coin = {
   asked: boolean;
 };
 /* hop/fire/deadAt: threat behaviours (hopping from 3, shooting from 5, coming back from 2). */
-type Enemy = { sprite: Phaser.GameObjects.Sprite; min: number; max: number; v: number; alive: boolean; hop: number; fireAt: number; deadAt: number; shooter: boolean };
+type Enemy = {
+  kind: "walker" | "flier";
+  sprite: Phaser.GameObjects.Sprite;
+  min: number;
+  max: number;
+  v: number;
+  alive: boolean;
+  hop: number;
+  fireAt: number;
+  deadAt: number;
+  shooter: boolean;
+  baseY: number;
+};
 type Spark = { img: Phaser.GameObjects.Rectangle; vx: number; life: number };
 
 export class LevelScene extends BaseAssessmentScene {
@@ -90,8 +102,9 @@ export class LevelScene extends BaseAssessmentScene {
     const air = -JUMP_V / G_UP + Math.sqrt((2 * apex) / G_FALL);
     const maxPit = Math.max(48, Math.floor((run * air * 0.7) / 16) * 16);
     const maxPlat = Math.floor(apex - 24);
-    const enemiesPerSeg = difficulty === "hard" ? 2 : 1;
-    const enemyChance = difficulty === "easy" ? 0.45 : 0.85;
+    /* every stretch of ground gets a blob; more (and fliers) with difficulty */
+    const extraWalker = difficulty === "hard" ? 0.9 : difficulty === "medium" ? 0.6 : 0.3;
+    const flierChance = difficulty === "hard" ? 1 : difficulty === "medium" ? 0.8 : 0.6;
     this.maxLives = this.lives = Number(this.cfg.settings.lives ?? 3) || 3;
 
     const gateSlots = this.cfg.slots.filter((s) => s.anchor.startsWith("checkpoint-"));
@@ -129,16 +142,24 @@ export class LevelScene extends BaseAssessmentScene {
         ground(x, len);
         if (len >= 192) {
           coinSpots.push({ x: x + len / 2, y: GROUND_Y - 34 });
-          // patrolling collisions
-          for (let e = 0; e < enemiesPerSeg; e++) {
-            if (rng.frac() < enemyChance) this.addEnemy(x + 40, x + len - 40, rng);
-          }
+          // patrolling collisions: always one, sometimes two on long ground
+          this.addEnemy(x + 40, x + len - 40, rng);
+          if (len >= 256 && rng.frac() < extraWalker) this.addEnemy(x + 40, x + len - 40, rng);
         }
         x += len;
         if (x < safeFrom && rng.frac() < pitChance) x += rng.between(3, maxPit / 16) * 16; // a pit, 48 px … maxPit
       }
       ground(x, segEnd - x);
       x = segEnd;
+
+      // fliers: packets with wings that swoop over pits and ground at jump height
+      const fliers = difficulty === "hard" ? 2 : 1;
+      for (let f = 0; f < fliers; f++) {
+        if (rng.frac() < flierChance) {
+          const fx = x - SEG_W + rng.between(260, SEG_W - 360);
+          this.addFlier(fx - 120, fx + 120, GROUND_Y - rng.between(54, 84), rng);
+        }
+      }
 
       // a floating platform in most segments (with a coin spot on it)
       if (rng.frac() < 0.75) {
@@ -187,7 +208,10 @@ export class LevelScene extends BaseAssessmentScene {
       this.anims.create({ key: "pj-run", frames: [{ key: "pj-hero", frame: "run-0" }, { key: "pj-hero", frame: "run-1" }], frameRate: 10, repeat: -1 });
       this.anims.create({ key: "pj-blob", frames: [{ key: "pj-enemy", frame: "a" }, { key: "pj-enemy", frame: "b" }], frameRate: 4, repeat: -1 });
     }
-    this.enemies.forEach((e) => e.sprite.play("pj-blob"));
+    if (!this.anims.exists("pj-flap")) {
+      this.anims.create({ key: "pj-flap", frames: [{ key: "pj-bird", frame: "a" }, { key: "pj-bird", frame: "b" }], frameRate: 8, repeat: -1 });
+    }
+    this.enemies.forEach((e) => e.sprite.play(e.kind === "flier" ? "pj-flap" : "pj-blob"));
 
     // camera: fit the level's height, follow horizontally
     const cam = this.cameras.main;
@@ -241,7 +265,13 @@ export class LevelScene extends BaseAssessmentScene {
   private addEnemy(min: number, max: number, rng: Phaser.Math.RandomDataGenerator) {
     const sprite = this.add.sprite(rng.between(min, max), GROUND_Y - 10, "pj-enemy", "a").setDepth(5);
     const v = (rng.frac() < 0.5 ? -1 : 1) * rng.between(45, 75);
-    this.enemies.push({ sprite, min, max, v, alive: true, hop: rng.frac() * 3, fireAt: 0, deadAt: 0, shooter: rng.frac() < 0.4 });
+    this.enemies.push({ kind: "walker", sprite, min, max, v, alive: true, hop: rng.frac() * 3, fireAt: 0, deadAt: 0, shooter: rng.frac() < 0.4, baseY: GROUND_Y - 10 });
+  }
+
+  private addFlier(min: number, max: number, y: number, rng: Phaser.Math.RandomDataGenerator) {
+    const sprite = this.add.sprite(rng.between(min, max), y, "pj-bird", "a").setDepth(5);
+    const v = (rng.frac() < 0.5 ? -1 : 1) * rng.between(55, 85);
+    this.enemies.push({ kind: "flier", sprite, min, max, v, alive: true, hop: rng.frac() * 6, fireAt: 0, deadAt: 0, shooter: false, baseY: y });
   }
 
   private addGate(anchor: string, x: number, solids: Phaser.GameObjects.GameObject[]) {
@@ -353,8 +383,8 @@ export class LevelScene extends BaseAssessmentScene {
         if (play && th >= 2 && e.deadAt && time - e.deadAt > 9000 && Math.abs(this.hero.x - (e.min + e.max) / 2) > 420) {
           e.alive = true;
           e.deadAt = 0;
-          e.sprite = this.add.sprite((e.min + e.max) / 2, GROUND_Y - 10, "pj-enemy", "a").setDepth(5);
-          e.sprite.play("pj-blob");
+          e.sprite = this.add.sprite((e.min + e.max) / 2, e.baseY, e.kind === "flier" ? "pj-bird" : "pj-enemy", "a").setDepth(5);
+          e.sprite.play(e.kind === "flier" ? "pj-flap" : "pj-blob");
         }
         continue;
       }
@@ -365,6 +395,12 @@ export class LevelScene extends BaseAssessmentScene {
         e.sprite.x = Phaser.Math.Clamp(e.sprite.x, e.min, e.max);
       }
       e.sprite.setFlipX(e.v > 0);
+      if (e.kind === "flier") {
+        /* fliers bob up and down as they patrol */
+        e.hop += dts * 2.2;
+        e.sprite.y = e.baseY + Math.sin(e.hop) * 14;
+        continue;
+      }
       /* from threat 3 they hop */
       if (th >= 3) {
         e.hop += dts * (1.2 + th * 0.08);

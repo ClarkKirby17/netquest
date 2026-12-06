@@ -352,7 +352,7 @@ export async function deleteModule(formData: FormData) {
   if (blocking) {
     redirect(
       `/admin/modules/${id}?error=${encodeURIComponent(
-        `Can't delete this module: students have attempts on its game assessment (${blocking}). Unpublish it instead.`
+        `Can't delete this module yet: students have attempts on its game assessment (${blocking}). Delete that game first (Game assessments → the game → Danger zone), then delete the module.`
       )}`
     );
   }

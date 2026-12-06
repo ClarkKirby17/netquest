@@ -18,6 +18,42 @@ export function makeTextures(scene: Phaser.Scene) {
     rect(c, 22, 2, 2, 22, PAL.wire);
   });
 
+  /* A keycard: grab it to unlock the room's door. */
+  canvasTexture(scene, "dc-key", 22, 16, (c) => {
+    rect(c, 0, 0, 22, 16, "#ffd166");
+    rect(c, 2, 2, 18, 12, "#b8860b");
+    rect(c, 4, 4, 6, 8, "#fff2c4");
+    rect(c, 12, 5, 6, 2, "#3a2400");
+    rect(c, 12, 9, 4, 2, "#3a2400");
+  });
+  /* The ? console: a question waits here. */
+  canvasTexture(scene, "dc-console", 26, 30, (c) => {
+    rect(c, 3, 14, 20, 16, "#1c2636");
+    rect(c, 0, 0, 26, 16, "#ffb84d");
+    rect(c, 2, 2, 22, 12, "#3a2400");
+    rect(c, 10, 4, 6, 2, "#ffb84d");
+    rect(c, 14, 6, 2, 3, "#ffb84d");
+    rect(c, 12, 9, 2, 2, "#ffb84d");
+    rect(c, 12, 12, 2, 1, "#ffb84d");
+  });
+  /* A wall turret (fires straight across the room). */
+  canvasTexture(scene, "dc-turret", 24, 20, (c) => {
+    rect(c, 0, 0, 24, 12, "#3a4a63");
+    rect(c, 2, 2, 20, 8, "#5b6f8f");
+    rect(c, 9, 10, 6, 10, "#3a4a63");
+    rect(c, 10, 4, 4, 4, PAL.alert);
+  });
+  canvasTexture(scene, "dc-bolt", 6, 12, (c) => {
+    rect(c, 1, 0, 4, 12, PAL.alert);
+    rect(c, 2, 1, 2, 4, "#ffc2cd");
+  });
+  /* A crusher block (slides up and down a column). */
+  canvasTexture(scene, "dc-crusher", 28, 40, (c) => {
+    rect(c, 0, 0, 28, 40, "#5b2b3a");
+    rect(c, 2, 2, 24, 36, "#8a3a52");
+    for (let y = 6; y < 36; y += 8) rect(c, 4, y, 20, 2, "#ffd166");
+  });
+
   canvasTexture(scene, "dc-floor", T, T, (c) => {
     rect(c, 0, 0, T, T, "#0c1526");
     rect(c, 0, 0, T, 1, "#14223a");
