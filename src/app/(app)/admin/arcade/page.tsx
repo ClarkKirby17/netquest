@@ -9,7 +9,6 @@ import GameArt from "@/components/arcade/GameArt";
 import { FlashBanner } from "@/components/game-assessments/FlashBanner";
 import { Pill } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import { ensureBuiltinArcadeGames } from "@/lib/game-assessments/starter";
 
 /* Arcade games: standalone games students play for leaderboard points.
    Pick a game, then write its questions. */
@@ -20,7 +19,6 @@ export default async function AdminArcadePage({
 }) {
   await requireRole("admin", "superadmin");
   const sp = await searchParams;
-  await ensureBuiltinArcadeGames();
   const rows = (await listAssessments()).filter((r) => r.a.kind === "arcade");
 
   const ids = rows.map((r) => r.a.id);
@@ -42,8 +40,8 @@ export default async function AdminArcadePage({
       <div className="mb-6">
         <h1 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">Arcade games</h1>
         <p className="mt-1.5 max-w-2xl text-[var(--color-muted)]">
-          Every game is already on the students&apos; Arcade page with a few starter questions. Open one and add your own
-          questions: the starters disappear as soon as you do. You can also make extra games below.
+          Standalone games students play for leaderboard points. Only published games show on the students&apos; Arcade page;
+          make a new one from any game type.
         </p>
       </div>
 
@@ -56,7 +54,7 @@ export default async function AdminArcadePage({
         </h2>
         {rows.length === 0 ? (
           <div className="nq-card px-6 py-12 text-center text-sm text-[var(--color-muted)]">
-            None yet. Pick a game above to make the first one.
+            No arcade games yet. Make one to put it on the students&apos; Arcade page.
           </div>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -102,7 +100,7 @@ export default async function AdminArcadePage({
       </section>
       {/* create: choose a game first */}
       <section className="mt-10">
-        <h2 className="mb-3 font-semibold">Make an extra game</h2>
+        <h2 className="mb-3 font-semibold">Make a game</h2>
         <ul className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {ASSESSMENT_GAMES.map((g) => (
             <li key={g}>

@@ -228,21 +228,8 @@ export async function loginAction(
   }
   const { email, password } = parsed.data;
 
-  // Throttle: 5 failed attempts per email in 15 minutes.
-  const since = new Date(Date.now() - 15 * 60 * 1000);
-  const failures = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(auditLogs)
-    .where(
-      and(
-        eq(auditLogs.event, "login.failed"),
-        eq(auditLogs.details, email),
-        gt(auditLogs.createdAt, since)
-      )
-    );
-  if (Number(failures[0]?.n ?? 0) >= 5) {
-    return { error: "Too many attempts. Wait 15 minutes and try again." };
-  }
+  /* No lockout after failed attempts (removed on request); failures are
+     still recorded in the audit log as login.failed. */
 
   // Friendly pre-checks so failures explain themselves.
   const user = await db.query.users.findFirst({ where: eq(users.email, email) });

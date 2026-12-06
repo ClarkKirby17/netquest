@@ -6,7 +6,6 @@ import { arcadeGamesFor, dailyScoringRuns, type ArcadeGameCard } from "@/lib/gam
 import GameArt from "@/components/arcade/GameArt";
 import type { AssessmentGame } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { ensureBuiltinArcadeGames } from "@/lib/game-assessments/starter";
 
 
 export default async function ArcadeGamesPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
@@ -14,7 +13,6 @@ export default async function ArcadeGamesPage({ searchParams }: { searchParams: 
   const { type } = await searchParams;
 
   /* Sequential on purpose (small database pool, see db/index.ts). */
-  await ensureBuiltinArcadeGames(); // one game per type, from day one
   const games = await arcadeGamesFor(me.userId);
   const limit = await dailyScoringRuns();
 
