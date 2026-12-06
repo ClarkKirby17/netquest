@@ -43,6 +43,15 @@ describe("normalizeSettings", () => {
   it("drops unknown keys", () => {
     expect(normalizeSettings("network-explorer", { hacked: true })).not.toHaveProperty("hacked");
   });
+
+  it("seconds between questions: typed in, kept in range, old choices carried over", () => {
+    expect(normalizeSettings("ping-pong", { questionGap: 11 }).questionGap).toBe(11);
+    expect(normalizeSettings("ping-pong", { questionGap: "25" }).questionGap).toBe(25);
+    expect(normalizeSettings("ping-pong", { questionGap: 2 }).questionGap).toBe(60); // below 5 s → default
+    expect(normalizeSettings("ping-pong", { pacing: "intense" }).questionGap).toBe(40);
+    expect(normalizeSettings("ping-pong", { pacing: "relaxed" }).questionGap).toBe(90);
+    expect(normalizeSettings("ping-pong", {}).questionGap).toBe(60);
+  });
 });
 
 describe("placeQuestions", () => {

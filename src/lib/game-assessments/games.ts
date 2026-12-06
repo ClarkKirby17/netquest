@@ -103,17 +103,17 @@ const SPEED = {
 } as const satisfies SettingField;
 
 const PACING = {
-  key: "pacing",
-  label: "Time between questions",
-  kind: "select",
-  options: [
-    { value: "relaxed", label: "Relaxed (~90 s of play)" },
-    { value: "normal", label: "Normal (~60 s)" },
-    { value: "intense", label: "Intense (~40 s)" },
-  ],
-  default: "normal",
-  help: "How much playing happens between questions. A question waits as an item in the game; students grab it when ready (it opens by itself after ~20 s).",
+  key: "questionGap",
+  label: "Seconds between questions",
+  kind: "number",
+  min: 5,
+  max: 600,
+  default: 60,
+  help: "Seconds of play before each question (paused time doesn't count). A question waits as an item in the game; students grab it when ready, or it opens by itself 20 s later.",
 } as const satisfies SettingField;
+
+/* Before questionGap was a number it was a choice; old saved games keep their pace. */
+const LEGACY_PACING: Record<string, number> = { relaxed: 90, normal: 60, intense: 40 };
 
 const DIFFICULTY = {
   key: "difficulty",
@@ -523,7 +523,10 @@ export function defaultSettings(game: AssessmentGame): Record<string, unknown> {
 
 /** Stored settings, with anything missing or invalid replaced by defaults. */
 export function normalizeSettings(game: AssessmentGame, raw: unknown): Record<string, unknown> {
-  const input = raw && typeof raw === "object" ? raw : {};
+  const input: Record<string, unknown> = raw && typeof raw === "object" ? { ...(raw as Record<string, unknown>) } : {};
+  if (input.questionGap === undefined && typeof input.pacing === "string" && LEGACY_PACING[input.pacing]) {
+    input.questionGap = LEGACY_PACING[input.pacing];
+  }
   return settingsSchema(game).parse({ ...defaultSettings(game), ...input });
 }
 

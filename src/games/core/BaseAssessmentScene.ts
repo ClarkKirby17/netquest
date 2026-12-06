@@ -109,9 +109,14 @@ export abstract class BaseAssessmentScene extends Phaser.Scene {
   private autoAskAt = 0;
   private finalAtMs = -1;
 
+  /** Seconds of play before each question (the "questionGap" setting; older
+   *  saved games used pacing = relaxed / normal / intense). */
   protected get pacing() {
-    const p = String(this.cfg.settings.pacing ?? "normal");
-    return p === "relaxed" ? { first: 60_000, every: 90_000 } : p === "intense" ? { first: 30_000, every: 40_000 } : { first: 45_000, every: 60_000 };
+    const legacy: Record<string, number> = { relaxed: 90, normal: 60, intense: 40 };
+    const raw = Number(this.cfg.settings.questionGap);
+    const secs = Number.isFinite(raw) && raw > 0 ? raw : legacy[String(this.cfg.settings.pacing ?? "normal")] ?? 60;
+    const ms = Math.max(5, Math.min(600, secs)) * 1000;
+    return { first: ms, every: ms };
   }
 
   /** Anchors in question order (anchor-1, anchor-2, …). */
