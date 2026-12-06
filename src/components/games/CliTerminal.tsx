@@ -1,5 +1,6 @@
 "use client";
 
+import CliDiagram from "./CliDiagram";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Flag, Square } from "lucide-react";
 import { isObjectiveMet, type PlayableObjective } from "@/lib/cli-types";
@@ -42,7 +43,6 @@ function rebuild(log: readonly string[]) {
 export default function CliTerminal({
   objectives,
   briefing,
-  imageUrl,
   initialLog,
   disabled,
   onLog,
@@ -52,8 +52,6 @@ export default function CliTerminal({
 }: {
   objectives: PlayableObjective[];
   briefing: string;
-  /* Optional picture above the objectives (e.g. the lab topology). */
-  imageUrl?: string | null;
   initialLog: string[];
   /* Paused, a question-free freeze, or finishing: no typing. */
   disabled: boolean;
@@ -174,17 +172,16 @@ export default function CliTerminal({
         </div>
 
         <aside className="max-h-[40vh] overflow-y-auto border-t border-[var(--color-line)] bg-[var(--color-deep)] p-5 lg:max-h-none lg:border-l lg:border-t-0">
-          {imageUrl && (
-            <button
-              type="button"
-              onClick={() => setZoom(true)}
-              className="mb-4 block w-full overflow-hidden rounded-[10px] border border-[var(--color-line)] bg-[var(--color-void)]"
-              aria-label="Enlarge the picture"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={imageUrl} alt="Scenario diagram" className="max-h-56 w-full object-contain" />
-            </button>
-          )}
+          {/* This run's topology, drawn from its own objectives. */}
+          <button
+            type="button"
+            onClick={() => setZoom(true)}
+            className="mb-4 block w-full cursor-zoom-in overflow-hidden rounded-[10px] border border-[var(--color-line)]"
+            aria-label="Enlarge the topology diagram"
+            title="Click to enlarge"
+          >
+            <CliDiagram objectives={objectives} className="block h-auto w-full" />
+          </button>
           <h2 className="font-[family-name:var(--font-display-src)] text-base font-bold">Objectives</h2>
           {briefing && <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[var(--color-muted)]">{briefing}</p>}
           <ul className="mt-4 space-y-2.5">
@@ -213,15 +210,14 @@ export default function CliTerminal({
             <Flag size={15} aria-hidden /> Finish and score ({metCount}/{objectives.length})
           </button>
         </aside>
-        {zoom && imageUrl && (
+        {zoom && (
           <button
             type="button"
             onClick={() => setZoom(false)}
             className="absolute inset-0 z-40 grid cursor-zoom-out place-items-center bg-[rgba(3,6,12,.92)] p-6"
-            aria-label="Close the picture"
+            aria-label="Close the diagram"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={imageUrl} alt="Scenario diagram, enlarged" className="max-h-full max-w-full object-contain" />
+            <CliDiagram objectives={objectives} className="h-auto max-h-full w-full max-w-5xl" />
           </button>
         )}
       </div>

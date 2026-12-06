@@ -31,13 +31,15 @@ export function DetailsFields({
   /* True once students have played: module and game can't change. */
   locked?: boolean;
 }) {
+  /* A Net CLI game outside modules is a final assessment level. */
+  const finalLevel = kind === "arcade" && Boolean(GAMES[(current?.game ?? defaultGame ?? "") as AssessmentGame]?.terminal);
   return (
     <div className="space-y-5">
       <input type="hidden" name="kind" value={kind} />
       {kind === "arcade" ? (
         <div className="grid gap-5 sm:grid-cols-[minmax(0,220px)_1fr]">
           <div>
-            <label htmlFor="pointsPerRun" className={labelCx}>Points for a perfect run</label>
+            <label htmlFor="pointsPerRun" className={labelCx}>{finalLevel ? "Points for 100%" : "Points for a perfect run"}</label>
             <input
               id="pointsPerRun"
               name="pointsPerRun"
@@ -48,9 +50,14 @@ export function DetailsFields({
               defaultValue={current?.pointsPerRun ?? 50}
               className={inputCx}
             />
-            <p className={helpCx}>Scaled by the run&apos;s score (80% = 80% of this). Only a student&apos;s first runs each day earn points (Settings: arcade scoring runs, default 3).</p>
+            <p className={helpCx}>
+              {finalLevel
+                ? "Final assessment: 0 below the pass mark, otherwise the score\u2019s percent of this (80% = 80% of it). Only the student\u2019s best run counts."
+                : "Scaled by the run\u2019s score (80% = 80% of this). Only a student\u2019s first runs each day earn points (Settings: arcade scoring runs, default 3)."}
+            </p>
           </div>
-          <CoverField initial={current?.coverUrl} terminal={Boolean(GAMES[(current?.game ?? defaultGame ?? "") as AssessmentGame]?.terminal)} />
+          {/* Net CLI levels draw their own topology per scenario: no picture to upload. */}
+          {!finalLevel && <CoverField initial={current?.coverUrl} />}
         </div>
       ) : (
       <div>

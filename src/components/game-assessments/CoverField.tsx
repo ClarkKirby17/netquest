@@ -8,7 +8,7 @@ import { labelCx, helpCx } from "./styles";
 /* Cover picture for an arcade game tile. Uploads to Blob storage with the
    same checked image upload the lesson editor uses; the URL rides along
    in a hidden field. */
-export default function CoverField({ initial, terminal = false }: { initial?: string | null; terminal?: boolean }) {
+export default function CoverField({ initial }: { initial?: string | null }) {
   const [url, setUrl] = useState(initial ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +28,7 @@ export default function CoverField({ initial, terminal = false }: { initial?: st
 
   return (
     <div>
-      <span className={labelCx}>{terminal ? "Picture above the objectives (optional)" : "Cover picture (optional)"}</span>
+      <span className={labelCx}>Cover picture (optional)</span>
       <input type="hidden" name="coverUrl" value={url} />
       <div className="flex flex-wrap items-center gap-4">
         <div
@@ -60,11 +60,7 @@ export default function CoverField({ initial, terminal = false }: { initial?: st
         }}
       />
       {error && <p className="mt-1.5 text-xs text-[var(--color-alert)]">{error}</p>}
-      <p className={helpCx}>
-        {terminal
-          ? "Shown in the terminal above the objectives, e.g. the lab topology. Students can click it to enlarge it. Every scenario shows the same picture."
-          : "Shown on the Arcade games page. Wide pictures (16:10) look best. Without one, the game\u2019s own art is used."}
-      </p>
+      <p className={helpCx}>Shown on the Arcade games page. Wide pictures (16:10) look best. Without one, the game&apos;s own art is used.</p>
     </div>
   );
 }

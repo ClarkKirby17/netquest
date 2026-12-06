@@ -59,7 +59,7 @@ export default function GameRunner({
   terminal = null,
 }: {
   /* Net CLI: a terminal with objectives replaces the Phaser world. */
-  terminal?: { objectives: PlayableObjective[]; briefing: string; imageUrl?: string | null } | null;
+  terminal?: { objectives: PlayableObjective[]; briefing: string } | null;
   game: AssessmentGame;
   assessmentId: number;
   preview: boolean;
@@ -661,7 +661,6 @@ export default function GameRunner({
           key={gameKey}
           objectives={term!.objectives}
           briefing={term!.briefing}
-          imageUrl={terminal.imageUrl}
           initialLog={cliStart}
           disabled={phase !== "playing" || paused || pauseMenu}
           onLog={(log) => {

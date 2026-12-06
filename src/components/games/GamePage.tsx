@@ -9,6 +9,7 @@ import { GameError, loadPlayContext, studentState } from "@/lib/game-assessments
 import { dailyScoringRuns, scoringRunsToday } from "@/lib/game-assessments/arcade";
 import { cliScenario, cliVariants } from "@/lib/game-assessments/cli";
 import { isFinalTask, maxPointsFor } from "@/lib/game-assessments/final";
+import { adminHomeFor } from "@/lib/game-assessments/admin-paths";
 import GameRunner from "./GameRunner";
 
 type Props = {
@@ -41,7 +42,7 @@ export default async function GamePage({ game, params, searchParams }: Props) {
 
   const final = isFinalTask(a);
   const exitHref = preview
-    ? `${a.kind === "arcade" ? "/admin/arcade" : "/admin/game-assessments"}/${a.id}?tab=preview`
+    ? `${adminHomeFor(a)}/${a.id}?tab=preview`
     : final
       ? "/student/assessment"
       : a.kind === "arcade" || !a.moduleId
@@ -102,7 +103,7 @@ export default async function GamePage({ game, params, searchParams }: Props) {
         endsWhen="all-answered"
         requiredCount={objectives.length}
         exitHref={exitHref}
-        terminal={{ objectives, briefing: a.instructions, imageUrl: a.coverUrl }}
+        terminal={{ objectives, briefing: a.instructions }}
         info={{
           title: a.title,
           gameName: GAMES[a.game].name,

@@ -19,7 +19,8 @@ export default async function AdminArcadePage({
 }) {
   await requireRole("admin", "superadmin");
   const sp = await searchParams;
-  const rows = (await listAssessments()).filter((r) => r.a.kind === "arcade");
+  /* Net CLI games are the final assessment: they live on the Assessment task page. */
+  const rows = (await listAssessments()).filter((r) => r.a.kind === "arcade" && !GAMES[r.a.game].terminal);
 
   const ids = rows.map((r) => r.a.id);
   const stats = ids.length
@@ -41,8 +42,7 @@ export default async function AdminArcadePage({
         <h1 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">Arcade games</h1>
         <p className="mt-1.5 max-w-2xl text-[var(--color-muted)]">
           Standalone games students play for leaderboard points. Only published games show on the students&apos; Arcade page;
-          make a new one from any game type. Net CLI games are the final assessment instead: they show on the students&apos;
-          Assessment task page and open once every module is complete.
+          make a new one from any game type. The Net CLI levels are the final assessment: edit them under Assessment task.
         </p>
       </div>
 
@@ -70,7 +70,6 @@ export default async function AdminArcadePage({
                       <span className="absolute left-2.5 top-2.5">
                         {live ? <Pill tone="signal">published</Pill> : <Pill>draft</Pill>}
                         {a.isBuiltin && <span className="ml-1.5"><Pill tone="wire">built in</Pill></span>}
-                        {GAMES[a.game].terminal && <span className="ml-1.5"><Pill tone="warn">final assessment</Pill></span>}
                       </span>
                     </div>
                   </Link>
@@ -104,7 +103,7 @@ export default async function AdminArcadePage({
       <section className="mt-10">
         <h2 className="mb-3 font-semibold">Make a game</h2>
         <ul className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {ASSESSMENT_GAMES.map((g) => (
+          {ASSESSMENT_GAMES.filter((g) => !GAMES[g].terminal).map((g) => (
             <li key={g}>
               <Link
                 href={`/admin/game-assessments/new?kind=arcade&game=${g}`}

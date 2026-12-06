@@ -49,6 +49,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
     { label: "Approvals", href: "/admin/approvals", icon: UserCheck },
     { label: "Curriculum", href: "/admin/modules", icon: BookOpen },
+    { label: "Assessment task", href: "/admin/assessment-task", icon: ClipboardCheck },
     { label: "Module games", href: "/admin/game-assessments", icon: Gamepad },
     { label: "Arcade games", href: "/admin/arcade", icon: Joystick },
     { label: "Courses", href: "/admin/courses", icon: Layers },

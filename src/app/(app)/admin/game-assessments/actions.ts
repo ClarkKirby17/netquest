@@ -8,6 +8,7 @@ import {
 } from "@/db";
 import { OBJECTIVE_KINDS, OBJECTIVE_IFACES } from "@/lib/cli-types";
 import { requireRole } from "@/lib/guard";
+import { adminHomeFor } from "@/lib/game-assessments/admin-paths";
 import { GAMES, defaultSettings, settingsSchema, normalizeSettings } from "@/lib/game-assessments/games";
 import {
   assessmentDetailsSchema, assessmentRulesSchema, questionSchema, firstIssue,
@@ -34,6 +35,7 @@ function editor(id: number, tab: Tab, msg?: { error?: string; saved?: string }):
 function refresh(id?: number) {
   revalidatePath(LIST);
   revalidatePath("/admin/arcade");
+  revalidatePath("/admin/assessment-task");
   if (id) revalidatePath(`${LIST}/${id}`);
 }
 
@@ -273,7 +275,7 @@ export async function unpublishAssessment(formData: FormData) {
   const msg = a.moduleId
     ? "Unpublished. It's a draft again: students can't complete this module (or unlock the next one) until a game is published for it."
     : "Unpublished. It's a draft again and hidden from students.";
-  if (fromList) redirect(`${a.kind === "arcade" ? "/admin/arcade" : LIST}?saved=${encodeURIComponent(msg)}`);
+  if (fromList) redirect(`${adminHomeFor(a)}?saved=${encodeURIComponent(msg)}`);
   editor(id, (formData.get("tab") as Tab) || "details", { saved: msg });
 }
 
@@ -305,7 +307,8 @@ export async function deleteAssessment(formData: FormData) {
   await audit(me, "game_assessment.deleted", `${id} ${a.title}${attempts ? ` (erased ${attempts} student session(s))` : ""}`);
   refresh();
   revalidatePath("/admin/arcade");
-  redirect(`${a.kind === "arcade" ? "/admin/arcade" : LIST}?saved=${encodeURIComponent(`Deleted "${a.title}".`)}`);
+  revalidatePath("/admin/assessment-task");
+  redirect(`${adminHomeFor(a)}?saved=${encodeURIComponent(`Deleted "${a.title}".`)}`);
 }
 
 /* ──────────────────────────── questions ──────────────────────────── */

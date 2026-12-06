@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { adminHomeFor, adminHomeLabel } from "@/lib/game-assessments/admin-paths";
 import { notFound, redirect } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, Check, MapPin, Pencil, Trash2, X } from "lucide-react";
 import { requireRole } from "@/lib/guard";
@@ -43,7 +44,7 @@ export async function GameAssessmentEditorView({ params, searchParams }: EditorP
   if (!data) notFound();
   const { a, module: mod, questions, settings, realSessions, cliObjectives } = data;
   /* Opened under the other section (old link, redirect after a save): move over, keeping the tab and messages. */
-  const home = a.kind === "arcade" ? "/admin/arcade" : "/admin/game-assessments";
+  const home = adminHomeFor(a);
   if (home !== base) {
     const qs = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
     redirect(`${home}/${id}${qs ? `?${qs}` : ""}`);
@@ -60,14 +61,14 @@ export async function GameAssessmentEditorView({ params, searchParams }: EditorP
   return (
     <>
       <Link
-        href={a.kind === "arcade" ? "/admin/arcade" : "/admin/game-assessments"}
+        href={home}
         className="mb-5 inline-flex items-center gap-1.5 text-sm text-[var(--color-muted)] transition-colors hover:text-[var(--color-signal)]"
       >
-        <ArrowLeft size={14} /> {a.kind === "arcade" ? "Arcade games" : "Module games"}
+        <ArrowLeft size={14} /> {adminHomeLabel(a)}
       </Link>
 
       <PageHead
-        eyebrow={mod ? `module ${mod.moduleNumber} · ${info.name}` : `arcade game · ${info.name}`}
+        eyebrow={mod ? `module ${mod.moduleNumber} · ${info.name}` : home === "/admin/assessment-task" ? `final assessment · ${info.name}` : `arcade game · ${info.name}`}
         title={a.title}
         sub={
           mod

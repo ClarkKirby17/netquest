@@ -16,20 +16,24 @@ export default async function NewGameAssessmentPage({
   await requireRole("admin", "superadmin");
   const sp = await searchParams;
   const kind = sp.kind === "arcade" ? "arcade" : "module";
+  /* A Net CLI game outside modules is a final assessment level. */
+  const final = kind === "arcade" && sp.game === "net-cli";
+  const home = final ? "/admin/assessment-task" : kind === "arcade" ? "/admin/arcade" : "/admin/game-assessments";
+  const homeLabel = final ? "Assessment task" : kind === "arcade" ? "Arcade games" : "Module games";
   const mods = kind === "module" ? await moduleOptions() : [];
   const free = mods.filter((m) => m.takenBy === null).length;
 
   return (
     <div className="mx-auto max-w-3xl">
       <Link
-        href={kind === "arcade" ? "/admin/arcade" : "/admin/game-assessments"}
+        href={home}
         className="mb-5 inline-flex items-center gap-1.5 text-sm text-[var(--color-muted)] transition-colors hover:text-[var(--color-signal)]"
       >
-        <ArrowLeft size={14} /> {kind === "arcade" ? "Arcade games" : "Module games"}
+        <ArrowLeft size={14} /> {homeLabel}
       </Link>
 
       <PageHead
-        title={kind === "arcade" ? "Create an arcade game" : "Create a module game"}
+        title={final ? "Create a final assessment level" : kind === "arcade" ? "Create an arcade game" : "Create a module game"}
         sub="Starts as a draft. Next you'll add questions, adjust the game, and preview it before publishing."
       />
 
@@ -48,7 +52,7 @@ export default async function NewGameAssessmentPage({
             <DetailsFields modules={mods} kind={kind} defaultGame={sp.game} />
             <div className="flex gap-2 border-t border-[var(--color-line)] pt-5">
               <SubmitButton className="btn btn-primary">Create draft</SubmitButton>
-              <Link href={kind === "arcade" ? "/admin/arcade" : "/admin/game-assessments"} className="btn btn-ghost">Cancel</Link>
+              <Link href={home} className="btn btn-ghost">Cancel</Link>
             </div>
           </form>
         )}
