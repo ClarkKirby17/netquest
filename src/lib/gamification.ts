@@ -166,7 +166,7 @@ export async function award(userId: number, slugs: string[]) {
 
 /* ─────────────────────────── event hooks ───────────────────────────
    Each wrapped so a gamification failure can never break the lesson,
-   quiz, or game flow that triggered it.                              */
+   module game, or arcade flow that triggered it.                     */
 
 export async function onLessonCompleted(userId: number) {
   try {
@@ -213,22 +213,27 @@ export async function onModuleCompleted(userId: number) {
   }
 }
 
-export async function onQuizPassed(
+/** A module's game assessment was passed (replaces the old quiz hook).
+ *  XP scales with how far above the pass mark; badge slugs are kept from
+ *  the quiz era so already-earned badges still count. */
+/* xp is computed by xpForPass (game-assessments/grading) from the
+   server's own records, never from anything the browser reports. */
+export async function onGameAssessmentPassed(
   userId: number,
   percent: number,
   attemptNumber: number,
-  passingScore: number
+  xp: number
 ) {
   try {
     await touchStreak(userId);
-    await addXp(userId, 40 + Math.floor(Math.max(0, percent - passingScore) / 2));
+    await addXp(userId, Math.max(0, Math.round(xp)));
 
     const slugs: string[] = [];
-    if (attemptNumber === 1) slugs.push("quiz-first-try");
+    if (attemptNumber === 1) slugs.push("quiz-first-try"); // "First Try"
     if (percent >= 100) slugs.push("perfect-score");
     await award(userId, slugs);
   } catch (e) {
-    console.error("gamification.onQuizPassed", e);
+    console.error("gamification.onGameAssessmentPassed", e);
   }
 }
 

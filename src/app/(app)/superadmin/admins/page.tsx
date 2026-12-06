@@ -6,6 +6,7 @@ import { Card, CardHead, PageHead, Table, Th, Td, Pill, Empty } from "@/componen
 import { setAdminStatus, deleteAdmin } from "../actions";
 import CreateAdminForm from "./CreateAdminForm";
 import ResetPasswordButton from "./ResetPasswordButton";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 export default async function AdminsPage() {
   const me = await requireRole("superadmin");
@@ -59,24 +60,24 @@ export default async function AdminsPage() {
                           <form action={setAdminStatus}>
                             <input type="hidden" name="id" value={a.id} />
                             <input type="hidden" name="status" value={a.status === "active" ? "inactive" : "active"} />
-                            <button
+                            <SubmitButton
                               className="btn btn-ghost px-2.5 py-1 text-[.78rem] disabled:opacity-40"
                               disabled={isLastActive}
                               title={isLastActive ? "The last active admin can't be deactivated" : undefined}
                             >
                               {a.status === "active" ? "Deactivate" : "Reactivate"}
-                            </button>
+                            </SubmitButton>
                           </form>
 
                           <form action={deleteAdmin}>
                             <input type="hidden" name="id" value={a.id} />
-                            <button
+                            <SubmitButton
                               className="btn px-2.5 py-1 text-[.78rem] border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)] disabled:opacity-40"
                               disabled={isLastActive}
                               title={isLastActive ? "The last active admin can't be deleted" : undefined}
                             >
                               Delete
-                            </button>
+                            </SubmitButton>
                           </form>
                         </div>
                       </Td>

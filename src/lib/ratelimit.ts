@@ -14,6 +14,8 @@ export const LIMITS = {
   verify: { max: 10, windowMinutes: 15 },
   passwordReset: { max: 3, windowMinutes: 60 },
   resendCode: { max: 4, windowMinutes: 15 },
+  /* Guesses at a password-reset code (6 digits, valid 15 minutes). */
+  resetCode: { max: 5, windowMinutes: 15 },
 } as const satisfies Record<string, Limit>;
 
 export type LimitKey = keyof typeof LIMITS;

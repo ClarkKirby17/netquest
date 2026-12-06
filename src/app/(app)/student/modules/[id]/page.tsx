@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Lock, Check, FileText, ArrowLeft } from "lucide-react";
 import { requireRole } from "@/lib/guard";
 import { lessonsForStudent, modulesForStudent } from "@/lib/learning";
-import { quizStateFor } from "@/lib/quiz";
+import { moduleGameCard } from "@/lib/game-assessments/student";
+import GameAssessmentCard from "@/components/game-assessments/GameAssessmentCard";
 import { Card, CardHead, PageHead, Progress, Pill, Empty } from "@/components/ui";
 
 export default async function ModuleLessonsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -32,7 +33,7 @@ export default async function ModuleLessonsPage({ params }: { params: Promise<{ 
   }
 
   const rows = await lessonsForStudent(me.userId, card.id);
-  const quiz = await quizStateFor(me.userId, card.id, card.lessonsComplete);
+  const game = await moduleGameCard(me.userId, card.id);
 
   return (
     <>
@@ -87,28 +88,10 @@ export default async function ModuleLessonsPage({ params }: { params: Promise<{ 
         )}
       </Card>
 
-      {quiz.status !== "none" && (
-        <Card className="mt-4 p-5">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="min-w-0 flex-1">
-              <h3 className="font-[family-name:var(--font-display-src)] text-lg font-bold">
-                {quiz.title}
-              </h3>
-              <p className="mt-1 text-sm text-[var(--color-muted)]">
-                {quiz.questionCount} questions · pass mark {quiz.passingScore}%
-                {quiz.status === "locked" && " · finish every lesson to unlock"}
-                {quiz.status === "passed" && ` · best ${quiz.bestPercent}%`}
-              </p>
-            </div>
-            {quiz.status === "available" && (
-              <Link href={`/student/quizzes/${quiz.quizId}`} className="btn btn-primary">
-                {quiz.attemptsUsed > 0 ? "Try again" : "Take quiz"}
-              </Link>
-            )}
-            {quiz.status === "passed" && <Pill tone="signal"><Check size={11} />passed</Pill>}
-            {quiz.status === "locked" && <Pill><Lock size={11} />locked</Pill>}
-          </div>
-        </Card>
+      {game && (
+        <div className="mt-4">
+          <GameAssessmentCard game={game} />
+        </div>
       )}
     </>
   );

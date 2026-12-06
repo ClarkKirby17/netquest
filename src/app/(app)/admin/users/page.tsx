@@ -7,6 +7,7 @@ import { Card, CardHead, PageHead, Table, Th, Td, Pill, Empty } from "@/componen
 import { setUserStatus, verifyUserEmail, resetUserPassword } from "../actions";
 import ResetPasswordInline from "@/components/app/ResetPasswordInline";
 import { cn } from "@/lib/utils";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 const PER_PAGE = 20;
 
@@ -99,7 +100,7 @@ export default async function UsersPage({
             </select>
           </div>
           <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
-            <button className="btn btn-primary px-4 py-2 text-sm"><Search size={14} /> Search</button>
+            <SubmitButton className="btn btn-primary px-4 py-2 text-sm"><Search size={14} /> Search</SubmitButton>
             <Link href="/admin/users" className="btn btn-ghost px-4 py-2 text-sm">Reset</Link>
           </div>
         </form>
@@ -134,12 +135,12 @@ export default async function UsersPage({
                       ) : (
                         <form action={verifyUserEmail}>
                           <input type="hidden" name="id" value={u.id} />
-                          <button
+                          <SubmitButton
                             className="btn btn-ghost px-2.5 py-1 text-[.75rem]"
                             title="Confirm this address yourself if the code never arrived"
                           >
                             Verify manually
-                          </button>
+                          </SubmitButton>
                         </form>
                       )}
                     </Td>
@@ -161,14 +162,14 @@ export default async function UsersPage({
                         <form action={setUserStatus}>
                           <input type="hidden" name="id" value={u.id} />
                           <input type="hidden" name="status" value="inactive" />
-                          <button className="btn btn-ghost px-3 py-1.5 text-[.82rem]">Deactivate</button>
+                          <SubmitButton className="btn btn-ghost px-3 py-1.5 text-[.82rem]">Deactivate</SubmitButton>
                         </form>
                       )}
                       {u.status === "inactive" && (
                         <form action={setUserStatus}>
                           <input type="hidden" name="id" value={u.id} />
                           <input type="hidden" name="status" value="active" />
-                          <button className="btn btn-primary px-3 py-1.5 text-[.82rem]">Reactivate</button>
+                          <SubmitButton className="btn btn-primary px-3 py-1.5 text-[.82rem]">Reactivate</SubmitButton>
                         </form>
                       )}
                       </div>

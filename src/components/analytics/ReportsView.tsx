@@ -8,10 +8,10 @@ const REPORTS = [
     icon: Users,
     desc: "One row per student: course, section, points, badges, level, XP, streak, and modules and lessons completed." },
   {
-    key: "quizzes",
-    name: "Quiz results",
+    key: "games",
+    name: "Game assessment results",
     icon: GraduationCap,
-    desc: "One row per student per quiz: attempts used, best percentage, pass status, and the latest attempt." },
+    desc: "One row per student per module game: attempts used, best percentage, pass status, and the latest attempt." },
   {
     key: "arcade",
     name: "Arcade activity",

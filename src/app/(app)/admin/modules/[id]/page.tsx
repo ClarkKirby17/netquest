@@ -6,15 +6,23 @@ import { db, modules, lessons } from "@/db";
 import { requireRole } from "@/lib/guard";
 import { Card, CardHead, PageHead, Table, Th, Td, Pill, Empty } from "@/components/ui";
 import { updateModule, deleteModule, deleteLesson, togglePublish } from "../../actions";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 const inputCx =
   "w-full rounded-[10px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-3.5 py-2.5 text-[.925rem] outline-none transition-colors focus:border-[var(--color-signal)]";
 const labelCx =
   "mb-1.5 block font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-[.14em] text-[var(--color-muted)]";
 
-export default async function ModuleDetail({ params }: { params: Promise<{ id: string }> }) {
+export default async function ModuleDetail({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   await requireRole("admin", "superadmin");
   const { id } = await params;
+  const { error } = await searchParams;
   const moduleId = Number(id);
   if (!moduleId) notFound();
 
@@ -38,13 +46,13 @@ export default async function ModuleDetail({ params }: { params: Promise<{ id: s
             <form action={togglePublish}>
               <input type="hidden" name="id" value={mod.id} />
               <input type="hidden" name="publish" value={mod.isPublished ? "0" : "1"} />
-              <button
+              <SubmitButton
                 className={mod.isPublished ? "btn btn-ghost" : "btn btn-primary"}
                 disabled={!mod.isPublished && rows.length === 0}
                 title={!mod.isPublished && rows.length === 0 ? "Add a lesson first" : undefined}
               >
                 {mod.isPublished ? "Unpublish" : "Publish"}
-              </button>
+              </SubmitButton>
             </form>
             <Link href={`/admin/modules/${mod.id}/lessons/new`} className="btn btn-primary">
               <Plus size={16} /> Add lesson
@@ -52,6 +60,15 @@ export default async function ModuleDetail({ params }: { params: Promise<{ id: s
           </div>
         }
       />
+
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 rounded-[12px] border border-[rgba(255,77,109,.35)] bg-[rgba(255,77,109,.08)] px-5 py-3.5 text-sm text-[var(--color-alert)]"
+        >
+          {error.slice(0, 400)}
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         <Card>
@@ -88,9 +105,9 @@ export default async function ModuleDetail({ params }: { params: Promise<{ id: s
                         </Link>
                         <form action={deleteLesson}>
                           <input type="hidden" name="id" value={l.id} />
-                          <button className="btn px-3 py-1.5 text-[.82rem] border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)]">
+                          <SubmitButton className="btn px-3 py-1.5 text-[.82rem] border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)]">
                             Delete
-                          </button>
+                          </SubmitButton>
                         </form>
                       </div>
                     </Td>
@@ -117,7 +134,7 @@ export default async function ModuleDetail({ params }: { params: Promise<{ id: s
                 <label htmlFor="description" className={labelCx}>Description</label>
                 <textarea id="description" name="description" rows={3} defaultValue={mod.description} className={inputCx} />
               </div>
-              <button className="btn btn-primary">Save changes</button>
+              <SubmitButton className="btn btn-primary">Save changes</SubmitButton>
             </form>
           </Card>
 
@@ -128,9 +145,9 @@ export default async function ModuleDetail({ params }: { params: Promise<{ id: s
             </p>
             <form action={deleteModule} className="mt-4">
               <input type="hidden" name="id" value={mod.id} />
-              <button className="btn border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)]">
+              <SubmitButton className="btn border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)]">
                 Delete module
-              </button>
+              </SubmitButton>
             </form>
           </Card>
         </div>

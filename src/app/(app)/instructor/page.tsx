@@ -2,7 +2,7 @@ import Link from "next/link";
 import { and, count, eq } from "drizzle-orm";
 import { UserCheck, Users, BookOpen, ArrowRight, GraduationCap } from "lucide-react";
 import { and as andOp, isNull } from "drizzle-orm";
-import { db, users, studentProfiles, modules, sections, quizzes } from "@/db";
+import { db, users, studentProfiles, modules, sections, gameAssessments } from "@/db";
 import { requireRole } from "@/lib/guard";
 import { Card, CardHead, PageHead, StatTile, Table, Th, Td } from "@/components/ui";
 
@@ -18,8 +18,8 @@ export default async function InstructorDashboard() {
     .where(and(eq(users.status, "active"), eq(studentProfiles.instructorId, me.userId)));
   const [published] = await db.select({ n: count() }).from(modules)
     .where(eq(modules.isPublished, true));
-  const [myQuizzes] = await db.select({ n: count() }).from(quizzes)
-    .where(and(eq(quizzes.instructorId, me.userId), eq(quizzes.isPublished, true)));
+  const [liveGames] = await db.select({ n: count() }).from(gameAssessments)
+    .where(eq(gameAssessments.status, "published"));
 
   const roster = await db
     .select({
@@ -55,25 +55,8 @@ export default async function InstructorDashboard() {
         <StatTile icon={UserCheck} label="Pending approvals" value={pendingN} tone={pendingN ? "warn" : "plain"} />
         <StatTile icon={Users} label="Active students" value={Number(active?.n ?? 0)} />
         <StatTile icon={BookOpen} label="Live modules" value={Number(published?.n ?? 0)} tone="wire" />
-        <StatTile icon={GraduationCap} label="My live quizzes" value={Number(myQuizzes?.n ?? 0)} tone="plain" />
+        <StatTile icon={GraduationCap} label="Live game assessments" value={Number(liveGames?.n ?? 0)} tone="plain" />
       </div>
-
-      {Number(published?.n ?? 0) > Number(myQuizzes?.n ?? 0) && (
-        <Card className="mt-4 p-5">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium text-[var(--color-warn)]">
-                {Number(published?.n ?? 0) - Number(myQuizzes?.n ?? 0)} module
-                {Number(published?.n ?? 0) - Number(myQuizzes?.n ?? 0) === 1 ? "" : "s"} without your own quiz
-              </p>
-              <p className="mt-0.5 text-sm text-[var(--color-muted)]">
-                Your students take the admin&apos;s default quiz there. Write your own to replace it.
-              </p>
-            </div>
-            <Link href="/instructor/quizzes" className="btn btn-ghost">Review quizzes</Link>
-          </div>
-        </Card>
-      )}
 
       <Card className="mt-4">
         <CardHead

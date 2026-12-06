@@ -6,7 +6,7 @@
  *   · default platform settings
  *
  * Also creates, unless SEED_SAMPLE_CONTENT=false:
- *   · the Networking Today module, its three lessons, a quiz, the
+ *   · the Networking Today module, its three lessons, a module game, the
  *     arcade question pool, and three CLI missions
  *
  * Never creates test accounts, so no password from this repository
@@ -31,6 +31,7 @@ import bcrypt from "bcryptjs";
 import { count, eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { MODULE_1, LESSONS, QUIZ_QUESTIONS, ARCADE_QUESTIONS } from "./content";
+import { seedSampleGame } from "./seed-game";
 
 const url = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 if (!url) throw new Error("Set DIRECT_URL or DATABASE_URL first.");
@@ -59,8 +60,8 @@ const BADGES = [
   { slug: "first-module", name: "Module Master", description: "Complete your first module.", icon: "layers", sortOrder: 2 },
   { slug: "module-x3", name: "Triple Threat", description: "Complete three modules.", icon: "layers-3", sortOrder: 3 },
   { slug: "course-complete", name: "Course Conqueror", description: "Complete every published module.", icon: "graduation-cap", sortOrder: 4 },
-  { slug: "quiz-first-try", name: "First Try", description: "Pass a quiz on attempt one.", icon: "zap", sortOrder: 5 },
-  { slug: "perfect-score", name: "Perfect Score", description: "Score 100% on a quiz.", icon: "target", sortOrder: 6 },
+  { slug: "quiz-first-try", name: "First Try", description: "Pass a module game on attempt one.", icon: "zap", sortOrder: 5 },
+  { slug: "perfect-score", name: "Perfect Score", description: "Score 100% on a module game.", icon: "target", sortOrder: 6 },
   { slug: "streak-3", name: "On Fire", description: "Learn 3 days in a row.", icon: "flame", sortOrder: 7 },
   { slug: "streak-7", name: "Unstoppable", description: "Learn 7 days in a row.", icon: "flame", sortOrder: 8 },
   { slug: "first-game", name: "Game On", description: "Finish your first arcade run.", icon: "gamepad-2", sortOrder: 9 },
@@ -145,31 +146,9 @@ async function main() {
         }))
       );
 
-      /* Published as the admin default, so any instructor's students
-         get it until that instructor writes their own. */
-      const [quiz] = await db.insert(schema.quizzes).values({
-        moduleId: m1.id,
-        instructorId: null,
-        title: `${MODULE_1.title} - Quiz`,
-        passingScore: 70,
-        isPublished: true,
-      }).returning();
-
-      await db.insert(schema.quizQuestions).values(
-        QUIZ_QUESTIONS.map((q, i) => ({
-          quizId: quiz.id,
-          type: q.type ?? ("multiple_choice" as const),
-          question: q.question,
-          optionA: q.optionA,
-          optionB: q.optionB,
-          optionC: q.optionC ?? null,
-          optionD: q.optionD ?? null,
-          correctOption: q.correctOption,
-          explanation: q.explanation,
-          points: 1,
-          sortOrder: i + 1,
-        }))
-      );
+      /* Module 1's final assessment: a published Network Explorer built
+         from the sample questions (module quizzes were removed). */
+      await seedSampleGame(db, m1.id, null);
 
       await db.insert(schema.doorQuestions).values(
         ARCADE_QUESTIONS.map((q) => ({ ...q, instructorId: null }))
@@ -232,7 +211,7 @@ async function main() {
         );
       }
 
-      console.log(`Sample content: 1 module, ${LESSONS.length} lessons, ${QUIZ_QUESTIONS.length}-question quiz,`);
+      console.log(`Sample content: 1 module, ${LESSONS.length} lessons, a ${QUIZ_QUESTIONS.length}-question Network Explorer game,`);
       console.log(`                ${ARCADE_QUESTIONS.length} arcade questions, ${missions.length} CLI missions, 2 courses, 3 sections.`);
     }
   }

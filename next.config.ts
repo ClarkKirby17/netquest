@@ -38,7 +38,11 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob: https:",
-      "connect-src 'self' https://*.supabase.co https://api.brevo.com https://api.resend.com",
+      /* Video uploads go from the browser straight to Vercel Blob. */
+      "connect-src 'self' https://*.supabase.co https://api.brevo.com https://api.resend.com https://vercel.com https://blob.vercel-storage.com https://*.blob.vercel-storage.com",
+      /* Lesson videos: YouTube's privacy-friendly player and our own uploads. */
+      "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
+      "media-src 'self' blob: https://*.public.blob.vercel-storage.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

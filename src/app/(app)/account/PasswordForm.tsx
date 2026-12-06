@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { KeyRound, Mail } from "lucide-react";
 import { requestPasswordCode, confirmPasswordChange, type AccountState } from "./actions";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 const initial: AccountState = { stage: "idle" };
 const inputCx =
@@ -60,9 +61,9 @@ export default function PasswordForm() {
           </p>
         )}
 
-        <button disabled={requesting} className="btn btn-primary disabled:opacity-60">
+        <SubmitButton disabled={requesting} className="btn btn-primary disabled:opacity-60">
           <KeyRound size={16} /> {requesting ? "Sending code…" : "Send verification code"}
-        </button>
+        </SubmitButton>
       </form>
     );
   }
@@ -119,9 +120,9 @@ export default function PasswordForm() {
       )}
 
       <div className="flex gap-2">
-        <button disabled={confirming} className="btn btn-primary disabled:opacity-60">
+        <SubmitButton disabled={confirming} className="btn btn-primary disabled:opacity-60">
           {confirming ? "Changing…" : "Change password"}
-        </button>
+        </SubmitButton>
         <button type="button" onClick={() => setRestart(true)} className="btn btn-ghost">
           Cancel
         </button>

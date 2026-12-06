@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Settings, Award, LogOut, ChevronDown, LayoutDashboard } from "lucide-react";
+import { Settings, Award, LogOut, ChevronDown, LayoutDashboard, Bell } from "lucide-react";
 import { ROLE_LABEL } from "@/lib/nav";
 import { HOME_FOR } from "@/lib/roles";
 import type { Role } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { signOutAction } from "@/lib/auth-actions";
+import SignOutButton from "./SignOutButton";
 
 export default function ProfileMenu({ role, name, email }: { role: Role; name: string; email?: string }) {
   const [open, setOpen] = useState(false);
@@ -18,7 +18,11 @@ export default function ProfileMenu({ role, name, email }: { role: Role; name: s
   useEffect(() => {
     if (!open) return;
     const onClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Element;
+      /* The sign-out confirmation opens outside the menu; clicking in it
+         mustn't close the menu (that would take the dialog with it). */
+      if (t.closest?.('[role="alertdialog"]')) return;
+      if (ref.current && !ref.current.contains(t)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
@@ -36,6 +40,7 @@ export default function ProfileMenu({ role, name, email }: { role: Role; name: s
     ...(role === "student"
       ? [{ label: "Achievements", href: "/student/achievements", icon: Award }]
       : []),
+    { label: "Notifications", href: "/account/notifications", icon: Bell },
     { label: "Account settings", href: "/account", icon: Settings },
   ];
 
@@ -99,16 +104,13 @@ export default function ProfileMenu({ role, name, email }: { role: Role; name: s
           </div>
 
           <div className="border-t border-[var(--color-line)] p-1.5">
-            <form action={signOutAction}>
-              <button
-                type="submit"
-                role="menuitem"
-                className="flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-sm text-[var(--color-muted)] transition-colors hover:bg-[rgba(255,77,109,.1)] hover:text-[var(--color-alert)]"
-              >
-                <LogOut size={16} />
-                Sign out
-              </button>
-            </form>
+            <SignOutButton
+              role="menuitem"
+              className="flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-sm text-[var(--color-muted)] transition-colors hover:bg-[rgba(255,77,109,.1)] hover:text-[var(--color-alert)]"
+            >
+              <LogOut size={16} />
+              Sign out
+            </SignOutButton>
           </div>
         </div>
       )}

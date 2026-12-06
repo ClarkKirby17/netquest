@@ -1,8 +1,8 @@
-import { and, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ne, sql } from "drizzle-orm";
 import {
   db, users, studentProfiles, courses, sections, modules, lessons,
-  lessonProgress, moduleProgress, quizzes, quizAttempts, gameScores,
-  gamification,
+  lessonProgress, moduleProgress, gameScores, gamification,
+  gameAssessments, gameSessions,
 } from "@/db";
 
 /* Every dataset takes an optional instructorId. Pass it and the query
@@ -75,26 +75,39 @@ export async function studentProgressReport(instructorId?: number) {
   }));
 }
 
-export async function quizResultsReport(instructorId?: number) {
+/* A game-assessment ATTEMPT: an ended session that counts (not an admin
+   preview, not a session set aside by a free restart). */
+const countedAttempt = and(
+  eq(gameSessions.isPreview, false),
+  eq(gameSessions.countsAsAttempt, true),
+  ne(gameSessions.status, "active")
+);
+
+/** One row per student per module game assessment. */
+export async function gameResultsReport(instructorId?: number) {
   return db
     .select({
       name: users.fullName,
       email: users.email,
       section: sections.name,
       module: sql<string>`concat('M', ${modules.moduleNumber}, ' · ', ${modules.title})`,
-      attempts: count(quizAttempts.id),
-      best: sql<number>`max(${quizAttempts.percent})`,
-      passed: sql<string>`case when bool_or(${quizAttempts.passed}) then 'yes' else 'no' end`,
-      last: sql<string>`to_char(max(${quizAttempts.submittedAt}), 'YYYY-MM-DD HH24:MI')`,
+      game: gameAssessments.title,
+      attempts: count(gameSessions.id),
+      best: sql<number>`max(${gameSessions.percent})`,
+      passed: sql<string>`case when bool_or(${gameSessions.passed}) then 'yes' else 'no' end`,
+      last: sql<string>`to_char(max(${gameSessions.endedAt}), 'YYYY-MM-DD HH24:MI')`,
     })
-    .from(quizAttempts)
-    .innerJoin(quizzes, eq(quizzes.id, quizAttempts.quizId))
-    .innerJoin(modules, eq(modules.id, quizzes.moduleId))
-    .innerJoin(users, eq(users.id, quizAttempts.userId))
+    .from(gameSessions)
+    .innerJoin(gameAssessments, eq(gameAssessments.id, gameSessions.assessmentId))
+    .innerJoin(modules, eq(modules.id, gameAssessments.moduleId))
+    .innerJoin(users, eq(users.id, gameSessions.userId))
     .innerJoin(studentProfiles, eq(studentProfiles.userId, users.id))
     .innerJoin(sections, eq(sections.id, studentProfiles.sectionId))
-    .where(scoped(instructorId))
-    .groupBy(users.fullName, users.email, sections.name, modules.moduleNumber, modules.title, quizAttempts.quizId, quizAttempts.userId)
+    .where(and(countedAttempt, scoped(instructorId)))
+    .groupBy(
+      users.fullName, users.email, sections.name, modules.moduleNumber, modules.title,
+      gameAssessments.title, gameSessions.assessmentId, gameSessions.userId
+    )
     .orderBy(users.fullName);
 }
 
@@ -142,8 +155,12 @@ export async function leaderboardReport(instructorId?: number) {
 /** Rows → CSV, with a BOM so Excel opens UTF-8 correctly. */
 export function toCsv(header: string[], rows: Record<string, unknown>[]): string {
   const esc = (v: unknown) => {
-    const s = v === null || v === undefined ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    let s = v === null || v === undefined ? "" : String(v);
+    /* A student could name themselves "=HYPERLINK(...)"; Excel would run
+       it as a formula when a professor opens the file. Text that starts
+       like a formula is prefixed with ' so it shows as plain text. */
+    if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines = [header.join(",")];
   for (const row of rows) lines.push(Object.values(row).map(esc).join(","));
@@ -185,16 +202,16 @@ export async function analytics(instructorId?: number) {
     .where(eq(modules.isPublished, true));
 
   const attemptRows = byInstructor
-    ? await db.select({ n: count() }).from(quizAttempts)
-        .innerJoin(studentProfiles, eq(studentProfiles.userId, quizAttempts.userId))
-        .where(eq(studentProfiles.instructorId, instructorId))
-    : await db.select({ n: count() }).from(quizAttempts);
+    ? await db.select({ n: count() }).from(gameSessions)
+        .innerJoin(studentProfiles, eq(studentProfiles.userId, gameSessions.userId))
+        .where(and(countedAttempt, eq(studentProfiles.instructorId, instructorId)))
+    : await db.select({ n: count() }).from(gameSessions).where(countedAttempt);
 
   const passRows = byInstructor
-    ? await db.select({ n: count() }).from(quizAttempts)
-        .innerJoin(studentProfiles, eq(studentProfiles.userId, quizAttempts.userId))
-        .where(and(eq(quizAttempts.passed, true), eq(studentProfiles.instructorId, instructorId)))
-    : await db.select({ n: count() }).from(quizAttempts).where(eq(quizAttempts.passed, true));
+    ? await db.select({ n: count() }).from(gameSessions)
+        .innerJoin(studentProfiles, eq(studentProfiles.userId, gameSessions.userId))
+        .where(and(countedAttempt, eq(gameSessions.passed, true), eq(studentProfiles.instructorId, instructorId)))
+    : await db.select({ n: count() }).from(gameSessions).where(and(countedAttempt, eq(gameSessions.passed, true)));
 
   const attempts = Number(attemptRows[0]?.n ?? 0);
   const passes = Number(passRows[0]?.n ?? 0);
@@ -214,35 +231,36 @@ export async function analytics(instructorId?: number) {
     .groupBy(modules.id)
     .orderBy(modules.moduleNumber);
 
-  const quizRows = await db
-    .select({
-      moduleNumber: modules.moduleNumber,
-      title: modules.title,
-      attempts: count(quizAttempts.id),
-    })
-    .from(quizzes)
-    .innerJoin(modules, eq(modules.id, quizzes.moduleId))
-    .leftJoin(quizAttempts, eq(quizAttempts.quizId, quizzes.id))
-    .where(eq(quizzes.isPublished, true))
-    .groupBy(modules.moduleNumber, modules.title)
+  /* Per-module game pass rate: published games, with their counted
+     attempts (scoped to the professor's students when given). */
+  const gameList = await db
+    .select({ id: gameAssessments.id, moduleNumber: modules.moduleNumber, title: modules.title })
+    .from(gameAssessments)
+    .innerJoin(modules, eq(modules.id, gameAssessments.moduleId))
+    .where(eq(gameAssessments.status, "published"))
     .orderBy(modules.moduleNumber);
 
-  const quizPassRows = await db
-    .select({
-      moduleNumber: modules.moduleNumber,
-      passed: count(quizAttempts.id),
-    })
-    .from(quizzes)
-    .innerJoin(modules, eq(modules.id, quizzes.moduleId))
-    .leftJoin(
-      quizAttempts,
-      and(eq(quizAttempts.quizId, quizzes.id), eq(quizAttempts.passed, true))
-    )
-    .where(eq(quizzes.isPublished, true))
-    .groupBy(modules.moduleNumber);
-  const passByModule = new Map(
-    quizPassRows.map((r) => [r.moduleNumber, Number(r.passed)])
-  );
+  const gameStats = byInstructor
+    ? await db
+        .select({
+          id: gameSessions.assessmentId,
+          attempts: count(gameSessions.id),
+          passed: sql<number>`count(*) filter (where ${gameSessions.passed})`,
+        })
+        .from(gameSessions)
+        .innerJoin(studentProfiles, eq(studentProfiles.userId, gameSessions.userId))
+        .where(and(countedAttempt, eq(studentProfiles.instructorId, instructorId)))
+        .groupBy(gameSessions.assessmentId)
+    : await db
+        .select({
+          id: gameSessions.assessmentId,
+          attempts: count(gameSessions.id),
+          passed: sql<number>`count(*) filter (where ${gameSessions.passed})`,
+        })
+        .from(gameSessions)
+        .where(countedAttempt)
+        .groupBy(gameSessions.assessmentId);
+  const statsById = new Map(gameStats.map((g) => [g.id, g]));
 
   const arcadeRows = byInstructor
     ? await db.select({ game: gameScores.gameSlug, runs: count() })
@@ -335,12 +353,13 @@ export async function analytics(instructorId?: number) {
       title: m.title,
       value: students ? Math.round((Number(m.done) / students) * 100) : 0,
     })),
-    quizRates: quizRows.map((q) => {
-      const total = Number(q.attempts);
-      const passed = passByModule.get(q.moduleNumber) ?? 0;
+    gameRates: gameList.map((g) => {
+      const st = statsById.get(g.id);
+      const total = Number(st?.attempts ?? 0);
+      const passed = Number(st?.passed ?? 0);
       return {
-        label: `M${q.moduleNumber}`,
-        title: q.title,
+        label: `M${g.moduleNumber}`,
+        title: g.title,
         attempts: total,
         value: total ? Math.round((passed / total) * 100) : 0,
       };

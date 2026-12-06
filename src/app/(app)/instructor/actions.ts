@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { redirect } from "next/navigation";
 import {
   db, users, studentProfiles, notifications, auditLogs, gamification,
 } from "@/db";
@@ -149,4 +150,63 @@ export async function resetStudentPassword(
   });
 
   return { ok: `Temporary password for ${student.fullName}:`, tempPassword: temp };
+}
+
+
+/* ─────────────────────────── leaderboard reset ───────────────────────────
+   Erases leaderboard points (student_profiles.total_points → 0) for THIS
+   professor's students only. Permanent by design: it needs the typed word
+   RESET, is written to the audit log with what was erased, and every
+   affected student gets a notification. Levels, XP, badges, lesson and
+   module progress, and game attempts are not touched. */
+
+export async function resetClassLeaderboard(formData: FormData) {
+  const me = await requireRole("instructor");
+  const confirm = String(formData.get("confirm") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 200);
+
+  if (confirm !== "RESET") {
+    redirect(`/instructor/leaderboard?error=${encodeURIComponent("Type RESET (in capitals) to confirm.")}`);
+  }
+
+  const [before] = await db
+    .select({ students: sql<number>`count(*)::int`, points: sql<number>`coalesce(sum(${studentProfiles.totalPoints}), 0)::int` })
+    .from(studentProfiles)
+    .where(eq(studentProfiles.instructorId, me.userId));
+
+  const affected = await db
+    .update(studentProfiles)
+    .set({ totalPoints: 0 })
+    .where(eq(studentProfiles.instructorId, me.userId))
+    .returning({ userId: studentProfiles.userId });
+
+  if (affected.length) {
+    await db.insert(notifications).values(
+      affected.map((a) => ({
+        userId: a.userId,
+        title: "Your class leaderboard was reset",
+        body: reason
+          ? `Your instructor reset the class leaderboard: ${reason}. Your badges, level and progress are unchanged.`
+          : "Your instructor started a fresh leaderboard. Your badges, level and progress are unchanged.",
+        link: "/student/leaderboard",
+      }))
+    );
+  }
+
+  await db.insert(auditLogs).values({
+    event: "leaderboard.reset",
+    userId: me.userId,
+    userRole: "instructor",
+    details: `students:${affected.length} points_erased:${before?.points ?? 0}${reason ? ` reason:${reason}` : ""}`.slice(0, 500),
+  });
+
+  revalidatePath("/instructor/leaderboard");
+  revalidatePath("/instructor/students");
+  revalidatePath("/instructor");
+  revalidatePath("/student/leaderboard");
+  redirect(
+    `/instructor/leaderboard?saved=${encodeURIComponent(
+      `Leaderboard reset: ${before?.points ?? 0} points erased for ${affected.length} student${affected.length === 1 ? "" : "s"}.`
+    )}`
+  );
 }

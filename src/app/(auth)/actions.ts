@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
+import { randomInt } from "node:crypto";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { AuthError } from "next-auth";
 import { signIn } from "@/auth";
@@ -278,10 +279,15 @@ export async function loginAction(
 
 /* ────────────────────────────── helpers ─────────────────────────────── */
 
+/** Unpredictable 6-digit code (Math.random isn't meant for secrets). */
+function sixDigitCode() {
+  return String(randomInt(100000, 1000000));
+}
+
 /** Create + store + send a 6-digit code. Returns the code only in dev
     when no mail provider is configured, so the UI can display it. */
 async function issueCode(email: string): Promise<string | null> {
-  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const code = sixDigitCode();
   await db.insert(verificationCodes).values({
     email,
     codeHash: await bcrypt.hash(code, 10),
@@ -327,7 +333,7 @@ export async function requestPasswordReset(
      account here. */
   let devCode: string | null = null;
   if (user && user.status === "active") {
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const code = sixDigitCode();
     await db.insert(passwordResets).values({
       email,
       tokenHash: await bcrypt.hash(code, 10),
@@ -361,6 +367,10 @@ export async function resetPassword(
   if (!/^\d{6}$/.test(code)) return { error: "The code is 6 digits." };
   if (password.length < 8) return { error: "Use at least 8 characters." };
   if (password !== confirm) return { error: "The two passwords don't match." };
+
+  /* Without a cap, a 6-digit code can be guessed by trying them all. */
+  const limited = await checkLimit("resetCode", email);
+  if (limited) return { error: limited };
 
   const record = await db.query.passwordResets.findFirst({
     where: and(

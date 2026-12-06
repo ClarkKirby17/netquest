@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Megaphone } from "lucide-react";
 import { getSetting } from "@/lib/settings";
+import { AuthAlert, AuthHeading } from "@/components/auth/fields";
 import LoginForm from "./LoginForm";
 
 /* The announcement banner and the registration toggle are live settings,
@@ -23,33 +24,26 @@ export default async function LoginPage({
   return (
     <>
       {announcement && (
-        <div className="mb-6 flex items-start gap-3 rounded-[10px] border border-[rgba(255,184,77,.35)] bg-[rgba(255,184,77,.08)] px-4 py-3">
-          <Megaphone size={16} className="mt-0.5 shrink-0 text-[var(--color-warn)]" />
-          <p className="text-sm text-[var(--color-text)]">{announcement}</p>
+        <div className="mb-7 flex items-start gap-3 rounded-[10px] border border-[rgba(255,184,77,.35)] bg-[rgba(255,184,77,.08)] px-4 py-3">
+          <Megaphone size={16} className="mt-0.5 shrink-0 text-[var(--color-warn)]" aria-hidden />
+          <p className="text-sm">{announcement}</p>
         </div>
       )}
-      {reset && (
-        <div className="mb-6 rounded-[10px] border border-[rgba(0,245,160,.3)] bg-[var(--color-signal-soft)] px-4 py-3 text-sm text-[var(--color-signal)]">
-          Password updated. Sign in with your new one.
-        </div>
-      )}
-      {closed && (
-        <div className="mb-6 rounded-[10px] border border-[var(--color-line)] px-4 py-3 text-sm text-[var(--color-muted)]">
-          Registration is closed at the moment. Contact your instructor if you need an account.
-        </div>
-      )}
-      <h1 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">
-        Sign in
-      </h1>
-      <p className="mt-2 text-sm text-[var(--color-muted)]">
-        Students, instructors, and staff all sign in here.
-      </p>
+
+      <AuthHeading title="Welcome back">Sign in to pick up where you left off.</AuthHeading>
+
+      <div className="mt-6 space-y-3 empty:hidden">
+        {reset && <AuthAlert tone="success">Password updated. Sign in with your new one.</AuthAlert>}
+        {closed && (
+          <AuthAlert tone="info">Registration is closed at the moment. Ask your instructor if you need an account.</AuthAlert>
+        )}
+      </div>
 
       <LoginForm />
 
       {registrationOpen === "1" && (
-        <p className="mt-8 border-t border-[var(--color-line)] pt-6 text-sm text-[var(--color-muted)]">
-          New here?{" "}
+        <p className="mt-8 text-sm text-[var(--color-muted)]">
+          New to NetQuest?{" "}
           <Link href="/register" className="font-medium text-[var(--color-signal)] hover:underline">
             Create an account
           </Link>

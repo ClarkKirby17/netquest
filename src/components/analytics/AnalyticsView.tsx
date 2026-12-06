@@ -12,7 +12,7 @@ export default function AnalyticsView({ data }: { data: Data }) {
         <StatTile icon={BookOpen} label="Live modules" value={data.kpis.modules} tone="wire" />
         <StatTile
           icon={GraduationCap}
-          label="Quiz pass rate"
+          label="Game assessment pass rate"
           value={`${data.kpis.passRate}%`}
           hint={`${data.kpis.attempts} attempts`}
           tone="warn"
@@ -27,8 +27,14 @@ export default function AnalyticsView({ data }: { data: Data }) {
         </Card>
 
         <Card>
-          <CardHead title="Quiz pass rate" sub="Per module quiz, across all attempts." />
-          <div className="p-4"><PercentBars data={data.quizRates} color="#f6a821" /></div>
+          <CardHead title="Game assessment pass rate" sub="Per module game, across all counted attempts." />
+          <div className="p-4">
+            {data.gameRates.length > 0 ? (
+              <PercentBars data={data.gameRates} color="#f6a821" />
+            ) : (
+              <Empty title="No published game assessments yet" body="Pass rates appear here once a module's game is published and played." />
+            )}
+          </div>
         </Card>
 
         <Card>

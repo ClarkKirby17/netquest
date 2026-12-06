@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Compass, Home } from "lucide-react";
 
 /* Shown for unknown URLs and for notFound() — which the reader and the
-   quiz pages call deliberately when a student may not open something. */
+   game pages call deliberately when a student may not open something. */
 export default function NotFound() {
   return (
     <div className="relative z-10 flex min-h-screen items-center justify-center px-6">

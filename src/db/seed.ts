@@ -11,6 +11,7 @@ import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { MODULE_1, LESSONS, QUIZ_QUESTIONS, ARCADE_QUESTIONS } from "./content";
+import { seedSampleGame } from "./seed-game";
 
 const url = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 if (!url) throw new Error("Set DIRECT_URL or DATABASE_URL in .env first.");
@@ -25,6 +26,8 @@ const SEEDED_TABLES = [
   "users", "courses", "sections", "student_profiles", "instructor_profiles",
   "modules", "lessons", "lesson_progress", "module_progress",
   "quizzes", "quiz_questions", "quiz_attempts",
+  "game_assessments", "game_questions", "game_question_choices", "game_sessions",
+  "game_session_answers", "game_interruptions", "game_assessment_progress",
   "gamification", "badges", "user_badges", "game_scores", "door_questions",
   "cli_missions", "cli_objectives",
   "notifications", "audit_logs", "app_settings",
@@ -101,8 +104,8 @@ async function main() {
     { slug: "first-module", name: "Module Master", description: "Complete your first module.", icon: "layers", sortOrder: 2 },
     { slug: "module-x3", name: "Triple Threat", description: "Complete three modules.", icon: "layers-3", sortOrder: 3 },
     { slug: "course-complete", name: "Course Conqueror", description: "Complete every published module.", icon: "graduation-cap", sortOrder: 4 },
-    { slug: "quiz-first-try", name: "First Try", description: "Pass a quiz on attempt one.", icon: "zap", sortOrder: 5 },
-    { slug: "perfect-score", name: "Perfect Score", description: "Score 100% on a quiz.", icon: "target", sortOrder: 6 },
+    { slug: "quiz-first-try", name: "First Try", description: "Pass a module game on attempt one.", icon: "zap", sortOrder: 5 },
+    { slug: "perfect-score", name: "Perfect Score", description: "Score 100% on a module game.", icon: "target", sortOrder: 6 },
     { slug: "streak-3", name: "On Fire", description: "Learn 3 days in a row.", icon: "flame", sortOrder: 7 },
     { slug: "streak-7", name: "Unstoppable", description: "Learn 7 days in a row.", icon: "flame", sortOrder: 8 },
     { slug: "first-game", name: "Game On", description: "Finish your first arcade run.", icon: "gamepad-2", sortOrder: 9 },
@@ -111,59 +114,10 @@ async function main() {
     { slug: "level-5", name: "Rising Star", description: "Reach level 5.", icon: "star", sortOrder: 12 },
   ]);
 
-  /* ── quizzes ──
-     Jed gets the full ten-question quiz for his own students; a
-     shorter admin default sits behind it as the fallback for any
-     instructor who has not written one. */
-  const [jedQuiz] = await db.insert(schema.quizzes).values({
-    moduleId: m1.id,
-    instructorId: jed.id,
-    title: "Networking Today - Quiz",
-    passingScore: 70,
-    maxAttempts: 0,
-    cooldownMinutes: 0,
-    isPublished: true,
-  }).returning();
-
-  await db.insert(schema.quizQuestions).values(
-    QUIZ_QUESTIONS.map((q, i) => ({
-      quizId: jedQuiz.id,
-      type: q.type ?? ("multiple_choice" as const),
-      question: q.question,
-      optionA: q.optionA,
-      optionB: q.optionB,
-      optionC: q.optionC ?? null,
-      optionD: q.optionD ?? null,
-      correctOption: q.correctOption,
-      explanation: q.explanation,
-      points: 1,
-      sortOrder: i + 1,
-    }))
-  );
-
-  const [defaultQuiz] = await db.insert(schema.quizzes).values({
-    moduleId: m1.id,
-    instructorId: null,
-    title: "Networking Today - Standard Quiz",
-    passingScore: 70,
-    isPublished: true,
-  }).returning();
-
-  await db.insert(schema.quizQuestions).values(
-    QUIZ_QUESTIONS.slice(0, 4).map((q, i) => ({
-      quizId: defaultQuiz.id,
-      type: q.type ?? ("multiple_choice" as const),
-      question: q.question,
-      optionA: q.optionA,
-      optionB: q.optionB,
-      optionC: q.optionC ?? null,
-      optionD: q.optionD ?? null,
-      correctOption: q.correctOption,
-      explanation: q.explanation,
-      points: 1,
-      sortOrder: i + 1,
-    }))
-  );
+  /* ── module game assessment ──
+     Module quizzes were removed; Module 1's final assessment is a
+     published Network Explorer built from the sample questions. */
+  await seedSampleGame(db, m1.id, admin.id);
 
   /* ── arcade question pool ──
      Most sit in the global pool; two are Jed's own, so the layering
@@ -265,7 +219,7 @@ async function main() {
   console.log("\nSeeded (existing data was cleared first).");
   console.log(`  ${LESSONS.length} lessons in "${MODULE_1.title}" (published)`);
   console.log("  1 draft module for the release switch");
-  console.log(`  ${QUIZ_QUESTIONS.length}-question quiz for Jed + a 4-question admin default`);
+  console.log(`  Network Explorer game assessment for module 1 (${QUIZ_QUESTIONS.length} questions, published)`);
   console.log(`  ${ARCADE_QUESTIONS.length} global arcade questions + 2 of Jed's`);
   console.log("  4 CLI missions (3 global, 1 Jed's)\n");
   console.log("Test accounts (password: Password123):");

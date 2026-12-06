@@ -12,7 +12,7 @@ import { db, auditLogs } from "@/db";
 const MAX_BYTES = 4 * 1024 * 1024; // 4 MB
 
 /* Folders callers may upload into. Anything else falls back to "lessons". */
-const FOLDERS = ["lessons", "missions"];
+const FOLDERS = ["lessons", "missions", "covers"];
 
 /* Leading bytes that actually identify each format. */
 const SIGNATURES: { ext: string; mime: string; bytes: number[] }[] = [

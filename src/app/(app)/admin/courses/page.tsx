@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/guard";
 import { Card, CardHead, PageHead, Table, Th, Td, Pill, Empty } from "@/components/ui";
 import {
   createCourse, createSection, deleteSection, deleteCourse, renameCourse } from "../actions";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 const inputCx =
   "w-full rounded-[10px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-3.5 py-2.5 text-[.925rem] outline-none transition-colors placeholder:text-[#3d4f6b] focus:border-[var(--color-signal)]";
@@ -102,7 +103,7 @@ export default async function CoursesPage() {
                               className={smallInputCx} aria-label="Course name" />
                             <input name="code" defaultValue={c.code ?? ""} placeholder="code"
                               className={smallInputCx + " w-20"} aria-label="Course code" />
-                            <button className="btn btn-ghost px-2.5 py-1 text-[.75rem]">Save</button>
+                            <SubmitButton className="btn btn-ghost px-2.5 py-1 text-[.75rem]">Save</SubmitButton>
                           </form>
                         </Td>
                         <Td className="text-[var(--color-muted)]">{c.sectionCount}</Td>
@@ -110,13 +111,13 @@ export default async function CoursesPage() {
                         <Td className="text-right">
                           <form action={deleteCourse}>
                             <input type="hidden" name="id" value={c.id} />
-                            <button
+                            <SubmitButton
                               disabled={inUse}
                               title={inUse ? "Remove its sections and students first" : "Delete " + c.name}
                               className="btn px-2.5 py-1 text-[.78rem] border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)] disabled:cursor-not-allowed disabled:opacity-35"
                             >
                               Delete
-                            </button>
+                            </SubmitButton>
                           </form>
                         </Td>
                       </tr>
@@ -139,7 +140,7 @@ export default async function CoursesPage() {
                 <label htmlFor="ccode" className={labelCx}>Code (optional)</label>
                 <input id="ccode" name="code" placeholder="BSCpE" className={inputCx} />
               </div>
-              <button className="btn btn-primary">Add course</button>
+              <SubmitButton className="btn btn-primary">Add course</SubmitButton>
             </form>
           </Card>
         </div>
@@ -177,13 +178,13 @@ export default async function CoursesPage() {
                         <Td className="text-right">
                           <form action={deleteSection}>
                             <input type="hidden" name="id" value={s.id} />
-                            <button
+                            <SubmitButton
                               disabled={inUse}
                               title={inUse ? "Reassign its people first" : "Delete " + s.name}
                               className="btn px-2.5 py-1 text-[.78rem] border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)] disabled:cursor-not-allowed disabled:opacity-35"
                             >
                               Delete
-                            </button>
+                            </SubmitButton>
                           </form>
                         </Td>
                       </tr>
@@ -212,9 +213,9 @@ export default async function CoursesPage() {
                   ))}
                 </select>
               </div>
-              <button className="btn btn-primary" disabled={courseUsage.length === 0}>
+              <SubmitButton className="btn btn-primary" disabled={courseUsage.length === 0}>
                 Add section
-              </button>
+              </SubmitButton>
             </form>
           </Card>
         </div>

@@ -1,296 +1,205 @@
 import Link from "next/link";
-import {
-  BookOpen, Trophy, Terminal, DoorOpen, Gauge, ShieldCheck,
-  BarChart3, GraduationCap, ArrowRight, Mail, MapPin } from "lucide-react";
+import { ArrowRight, Mail, MapPin } from "lucide-react";
 import TraceHero from "@/components/landing/TraceHero";
 import TeamGrid from "@/components/landing/TeamGrid";
+import GameArt from "@/components/arcade/GameArt";
+import { ASSESSMENT_GAMES, GAMES } from "@/lib/game-assessments/games";
 
 /* Drop photos into public/team/ using these filenames. Square images
    look best — around 400x400. Any card without a photo falls back to
    initials, so the section never looks broken while you gather them. */
 const TEAM = [
-  { name: "Jed Neo Mirabueno", photo: "/team/jed.jpg", role: "developer" },
-  { name: "Jorence Perualila", photo: "/team/jorence.jpg", role: "developer" },
-  { name: "Michael John Quinones", photo: "/team/michael.jpg", role: "developer" },
-  { name: "John Michael Dela Cruz", photo: "/team/john.jpg", role: "developer" },
+  { name: "Jed Neo Mirabueno", photo: "/team/jed.jpg", role: "Developer" },
+  { name: "Jorence Perualila", photo: "/team/jorence.jpg", role: "Developer" },
+  { name: "Michael John Quinones", photo: "/team/michael.jpg", role: "Developer" },
+  { name: "John Michael Dela Cruz", photo: "/team/john.jpg", role: "Developer" },
 ];
 
-const FEATURES = [
-  {
-    icon: BookOpen,
-    title: "Modules that unlock in order",
-    body: "Lessons open page by page and mark themselves complete as you read. Module two stays sealed until module one is done — the server decides, not the browser." },
-  {
-    icon: GraduationCap,
-    title: "Quizzes that gate progress",
-    body: "Every module ends with a quiz your instructor wrote. Pass it to move on, with attempt limits, cooldowns, and a full answer review afterwards." },
-  {
-    icon: Terminal,
-    title: "Three arcade games",
-    body: "A door challenge, a packet running a congested link, and a real command-line terminal. Every run is scored and every score counts." },
-  {
-    icon: Trophy,
-    title: "XP, badges, streaks",
-    body: "Level up from Cable Apprentice to Network Legend. Keep a daily streak, collect twelve badges, and hold your place on the class leaderboard." },
-  {
-    icon: BarChart3,
-    title: "Analytics instructors use",
-    body: "See which lesson a class stalls on, which quiz question everyone misses, and export it all to a spreadsheet in one click." },
-  {
-    icon: ShieldCheck,
-    title: "Approved, not open",
-    body: "Students register into a real class and an instructor approves them. Nobody wanders in, and every roster stays accurate." },
+/* What one module looks like, start to finish: a real sequence, drawn
+   as hops on a path like the traceroute above it. */
+const PATH = [
+  { title: "Read the lessons", body: "Pages mark themselves read as you go. Diagrams, videos and examples sit inside the text." },
+  { title: "Answer the checks", body: "Short questions inside a lesson make sure the idea landed before you move on." },
+  { title: "Pass the module game", body: "Every module ends in one of the eight games, with questions at its routers, doors or devices." },
+  { title: "Open the next module", body: "Passing unlocks what comes next and earns XP. Failing just means another go." },
 ];
 
-const GAMES = [
-  {
-    icon: DoorOpen,
-    name: "Door Challenge",
-    line: "Three doors, one right answer. Pick correctly and the corridor takes you deeper; pick wrong and it slams.",
-    tags: ["subnetting", "protocols", "devices"] },
-  {
-    icon: Gauge,
-    name: "Packet Run",
-    line: "You are a packet on a congested link. Jump collisions, dodge dropped frames, and see how far the wire takes you.",
-    tags: ["latency", "collisions", "reflex"] },
-  {
-    icon: Terminal,
-    name: "Net CLI",
-    line: "A live terminal with real command syntax. Complete the mission — any valid path to the right configuration counts.",
-    tags: ["ip config", "interfaces", "diagnostics"] },
+const STUDENTS = [
+  ["Levels", "Climb from Cable Apprentice to Network Legend as XP comes in from lessons and games."],
+  ["Badges and streaks", "Collect badges for milestones and keep a daily streak going."],
+  ["Class leaderboard", "Arcade points put you on your section's board, next to the people you sit with."],
 ];
-
-const STEPS = [
-  {
-    k: "01",
-    title: "Register into your class",
-    body: "Pick your course, section, and instructor. Your instructor approves the request, so the roster is right from day one." },
-  {
-    k: "02",
-    title: "Work through the modules",
-    body: "Read lessons page by page, then pass the module quiz to unlock what comes next. Points and XP accumulate as you go." },
-  {
-    k: "03",
-    title: "Play, compete, finish",
-    body: "Sharpen the same skills in the arcade, climb your class leaderboard, and finish with a verifiable certificate." },
+const TEACHERS = [
+  ["Approvals", "Students register into a real section and their instructor approves them, so rosters stay right."],
+  ["Progress at a glance", "See which lesson a class stalls on and which module game it struggles with."],
+  ["Your own questions", "Admins write the questions for every game, and Net CLI's router objectives, without touching code."],
 ];
 
 export default function LandingPage() {
   return (
     <div className="relative z-10">
       {/* ─────────────── nav ─────────────── */}
-      <header className="sticky top-0 z-30 border-b border-[var(--color-line)] bg-[rgba(7,13,22,.82)] backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5">
-          <Link href="/" className="flex items-center gap-2.5"><span className="font-[family-name:var(--font-display-src)] text-lg font-bold tracking-tight">
-              NET<span className="text-[var(--color-signal)]">QUEST</span>
-            </span>
+      <header className="sticky top-0 z-30 border-b border-[var(--color-line)] bg-[rgba(7,13,22,.85)] backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-5">
+          <Link href="/" className="font-[family-name:var(--font-display-src)] text-lg font-bold tracking-tight">
+            NET<span className="text-[var(--color-signal)]">QUEST</span>
           </Link>
-
-          <nav className="ml-4 hidden items-center gap-6 md:flex">
-            {[
-              ["Features", "#features"],
-              ["How it works", "#how"],
-              ["Games", "#games"],
-              ["Team", "#team"],
-            ].map(([label, href]) => (
-              <a
-                key={href}
-                href={href}
-                className="font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)] transition-colors hover:text-[var(--color-signal)]"
-              >
-                {label}
-              </a>
-            ))}
+          <nav aria-label="Sections" className="hidden items-center gap-7 text-sm text-[var(--color-muted)] md:flex">
+            <a href="#path" className="transition-colors hover:text-[var(--color-text)]">How it works</a>
+            <a href="#arcade" className="transition-colors hover:text-[var(--color-text)]">Games</a>
+            <a href="#classes" className="transition-colors hover:text-[var(--color-text)]">For classes</a>
+            <a href="#team" className="transition-colors hover:text-[var(--color-text)]">Team</a>
           </nav>
-
           <div className="ml-auto flex items-center gap-2.5">
             <Link href="/login" className="btn btn-ghost">Sign in</Link>
-            <Link href="/register" className="btn btn-primary">Get started</Link>
+            <Link href="/register" className="btn btn-primary hidden sm:inline-flex">Create account</Link>
           </div>
         </div>
       </header>
 
       {/* ─────────────── hero ─────────────── */}
-      <section className="mx-auto max-w-6xl px-5 pt-20 pb-24">
-        <div className="grid items-center gap-14 lg:grid-cols-[1fr_1.05fr]">
+      <section className="mx-auto max-w-6xl px-5 pb-24 pt-16 sm:pt-20">
+        <div className="grid items-center gap-14 lg:grid-cols-[1fr_1.08fr]">
           <div>
-            <span className="nq-eyebrow">gamified networking academy
-            </span>
-
-            <h1 className="mt-5 font-[family-name:var(--font-display-src)] text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
-              Learn networking
-              <br />
-              by <span className="text-[var(--color-signal)]">playing it.</span>
+            <h1 className="font-[family-name:var(--font-display-src)] text-[2.75rem] font-bold leading-[1.04] tracking-tight sm:text-6xl">
+              Learn networking by playing it.
             </h1>
-
-            <p className="mt-5 max-w-lg text-[1.05rem] leading-relaxed text-[var(--color-muted)]">
-              Guided modules that unlock as you learn. Quizzes that decide whether
-              you move on. An arcade where routing a packet and configuring a
-              router is the game — not a slideshow about them.
+            <p className="mt-6 max-w-[34rem] text-[1.08rem] leading-relaxed text-[var(--color-muted)]">
+              NetQuest is your networking course as a game. Read a module, then prove it inside one: route a
+              packet, defend a firewall, configure a router from a real command line. Pass, and the next module opens.
             </p>
-
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/register" className="btn btn-primary">
-                Create your account <ArrowRight size={16} />
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Link href="/register" className="btn btn-primary px-5 py-3">
+                Create your account <ArrowRight size={16} aria-hidden />
               </Link>
-              <a href="#how" className="btn btn-ghost">See how it works</a>
+              <Link href="/login" className="btn btn-ghost px-5 py-3">I already have one</Link>
             </div>
-
-            <dl className="mt-12 grid max-w-md grid-cols-3 gap-6 border-t border-[var(--color-line)] pt-6">
-              {[
-                ["3", "arcade games"],
-                ["12", "badges"],
-                ["10", "levels"],
-              ].map(([v, l]) => (
-                <div key={l}>
-                  <dt className="font-[family-name:var(--font-display-src)] text-3xl font-bold text-[var(--color-signal)]">
-                    {v}
-                  </dt>
-                  <dd className="font-[family-name:var(--font-mono-src)] text-[.7rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
-                    {l}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <p className="mt-5 text-sm text-[var(--color-faint)]">For students and instructors in a NetQuest class.</p>
           </div>
-
           <TraceHero />
         </div>
       </section>
 
-      {/* ─────────────── features ─────────────── */}
-      <section id="features" className="border-t border-[var(--color-line)] bg-[var(--color-deep)]">
+      {/* ─────────────── one module, start to finish ─────────────── */}
+      <section id="path" className="scroll-mt-16 border-t border-[var(--color-line)] bg-[var(--color-deep)]">
         <div className="mx-auto max-w-6xl px-5 py-24">
-          <span className="nq-eyebrow">what you get</span>
-          <h2 className="mt-4 max-w-2xl font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight">
-            A full academy, not a quiz app
+          <h2 className="max-w-xl font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight">
+            One module, start to finish
           </h2>
+          <p className="mt-3 max-w-xl text-[var(--color-muted)]">Modules open in order. Here is the route through each one.</p>
 
-          <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(({ icon: Icon, title, body }) => (
-              <article key={title} className="nq-card nq-card-hover p-6">
-                <div className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-[var(--color-signal-soft)] text-[var(--color-signal)]">
-                  <Icon size={20} />
-                </div>
-                <h3 className="mt-4 text-[1.05rem] font-semibold">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--color-muted)]">{body}</p>
-              </article>
+          <ol className="relative mt-14 grid gap-10 md:grid-cols-4 md:gap-6">
+            {/* the wire between hops */}
+            <span aria-hidden className="absolute left-[15px] top-4 h-[calc(100%-2rem)] w-px bg-[var(--color-line)] md:left-4 md:right-4 md:top-[15px] md:h-px md:w-auto" />
+            {PATH.map((step, i) => (
+              <li key={step.title} className="relative pl-12 md:pl-0">
+                <span
+                  className={
+                    "absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full border-2 bg-[var(--color-deep)] font-[family-name:var(--font-mono-src)] text-xs font-bold md:relative " +
+                    (i === PATH.length - 1
+                      ? "border-[var(--color-signal)] text-[var(--color-signal)]"
+                      : "border-[#2b3f60] text-[var(--color-muted)]")
+                  }
+                >
+                  {i + 1}
+                </span>
+                <h3 className="text-[1.05rem] font-semibold md:mt-5">{step.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--color-muted)]">{step.body}</p>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
-      {/* ─────────────── how it works ─────────────── */}
-      <section id="how" className="mx-auto max-w-6xl px-5 py-24">
-        <span className="nq-eyebrow">the path</span>
-        <h2 className="mt-4 font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight">
-          Sign up to certificate
-        </h2>
+      {/* ─────────────── the arcade ─────────────── */}
+      <section id="arcade" className="mx-auto max-w-6xl scroll-mt-16 px-5 py-24">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <h2 className="font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight">Eight games, always open</h2>
+            <p className="mt-3 max-w-xl text-[var(--color-muted)]">
+              The same games that end each module also live in the arcade. Your first runs of each one every day earn
+              leaderboard points; after that, play for practice as much as you like.
+            </p>
+          </div>
+        </div>
 
-        <ol className="mt-12 grid gap-5 md:grid-cols-3">
-          {STEPS.map((s) => (
-            <li key={s.k} className="nq-card relative p-6">
-              <span className="font-[family-name:var(--font-mono-src)] text-sm font-bold text-[var(--color-signal)]">
-                {s.k}
-              </span>
-              <h3 className="mt-3 text-[1.05rem] font-semibold">{s.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--color-muted)]">{s.body}</p>
+        <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {ASSESSMENT_GAMES.map((g) => (
+            <li key={g} className="overflow-hidden rounded-[14px] border border-[var(--color-line)] bg-[var(--color-surface)]">
+              <GameArt game={g} className="aspect-[16/9]" />
+              <div className="p-4">
+                <h3 className="font-semibold">{GAMES[g].name}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-[var(--color-muted)]">{GAMES[g].tagline}</p>
+              </div>
             </li>
           ))}
-        </ol>
+        </ul>
       </section>
 
-      {/* ─────────────── games ─────────────── */}
-      <section id="games" className="border-y border-[var(--color-line)] bg-[var(--color-deep)]">
-        <div className="mx-auto max-w-6xl px-5 py-24">
-          <span className="nq-eyebrow">the arcade</span>
-          <h2 className="mt-4 max-w-2xl font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight">
-            Three games that actually teach
-          </h2>
-          <p className="mt-3 max-w-xl text-[var(--color-muted)]">
-            Each one runs at easy, medium, or hard. Harder difficulty multiplies
-            what a run is worth.
-          </p>
-
-          <div className="mt-12 grid gap-5 md:grid-cols-3">
-            {GAMES.map(({ icon: Icon, name, line, tags }) => (
-              <article key={name} className="nq-card nq-card-hover flex flex-col p-6">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-[var(--color-wire-soft)] text-[var(--color-wire)]">
-                    <Icon size={20} />
-                  </div>
-                  <h3 className="text-[1.05rem] font-semibold">{name}</h3>
+      {/* ─────────────── for students / for classes ─────────────── */}
+      <section id="classes" className="scroll-mt-16 border-y border-[var(--color-line)] bg-[var(--color-deep)]">
+        <div className="mx-auto grid max-w-6xl gap-16 px-5 py-24 md:grid-cols-2">
+          <div>
+            <h2 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">For students</h2>
+            <dl className="mt-8 divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
+              {STUDENTS.map(([t, b]) => (
+                <div key={t} className="grid gap-1 py-5 sm:grid-cols-[11rem_1fr] sm:gap-6">
+                  <dt className="font-semibold">{t}</dt>
+                  <dd className="text-sm leading-relaxed text-[var(--color-muted)]">{b}</dd>
                 </div>
-                <p className="mt-4 flex-1 text-sm leading-relaxed text-[var(--color-muted)]">{line}</p>
-                <div className="mt-5 flex flex-wrap gap-1.5">
-                  {tags.map((t) => (
-                    <span
-                      key={t}
-                      className="rounded-full border border-[var(--color-line)] px-2.5 py-1 font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-wider text-[var(--color-muted)]"
-                    >
-                      {t}
-                    </span>
-                  ))}
+              ))}
+            </dl>
+          </div>
+          <div>
+            <h2 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">For instructors</h2>
+            <dl className="mt-8 divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
+              {TEACHERS.map(([t, b]) => (
+                <div key={t} className="grid gap-1 py-5 sm:grid-cols-[11rem_1fr] sm:gap-6">
+                  <dt className="font-semibold">{t}</dt>
+                  <dd className="text-sm leading-relaxed text-[var(--color-muted)]">{b}</dd>
                 </div>
-              </article>
-            ))}
+              ))}
+            </dl>
           </div>
         </div>
       </section>
 
       {/* ─────────────── team ─────────────── */}
-      <section id="team" className="mx-auto max-w-6xl px-5 py-24">
-        <span className="nq-eyebrow">built by</span>
-        <h2 className="mt-4 font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight">
-          The team behind NetQuest
-        </h2>
-        <p className="mt-3 max-w-xl text-[var(--color-muted)]">
-          Four students who thought networking class deserved better than slides.
-        </p>
-
+      <section id="team" className="mx-auto max-w-6xl scroll-mt-16 px-5 py-24">
+        <h2 className="font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight">The team behind NetQuest</h2>
+        <p className="mt-3 max-w-xl text-[var(--color-muted)]">Four students who thought networking class deserved better than slides.</p>
         <TeamGrid team={TEAM} />
-
       </section>
 
-      {/* ─────────────── cta ─────────────── */}
+      {/* ─────────────── sign up ─────────────── */}
       <section className="border-t border-[var(--color-line)] bg-[var(--color-deep)]">
-        <div className="mx-auto max-w-3xl px-5 py-24 text-center">
-          <h2 className="font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight">
-            Ready to start?
-          </h2>
-          <p className="mt-3 text-[var(--color-muted)]">
-            Register with your course and section. Your instructor approves it and you are in.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href="/register" className="btn btn-primary">
-              Create your account <ArrowRight size={16} />
-            </Link>
-            <Link href="/login" className="btn btn-ghost">Sign in</Link>
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 px-5 py-20 md:flex-row md:items-center">
+          <div>
+            <h2 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">Ready for module one?</h2>
+            <p className="mt-2 text-[var(--color-muted)]">Register with your course and section. Your instructor approves you and you&apos;re in.</p>
           </div>
-
-          <div className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 font-[family-name:var(--font-mono-src)] text-xs text-[var(--color-muted)]">
-            <span className="flex items-center gap-2">
-              <Mail size={13} className="text-[var(--color-signal)]" />
-              team@netquest.academy
-            </span>
-            <span className="flex items-center gap-2">
-              <MapPin size={13} className="text-[var(--color-signal)]" />
-              Caloocan, Philippines
-            </span>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/register" className="btn btn-primary px-5 py-3">
+              Create your account <ArrowRight size={16} aria-hidden />
+            </Link>
+            <Link href="/login" className="btn btn-ghost px-5 py-3">Sign in</Link>
           </div>
         </div>
       </section>
 
       {/* ─────────────── footer ─────────────── */}
       <footer className="border-t border-[var(--color-line)] bg-[var(--color-void)]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-7">
-          <span className="flex items-center gap-2.5"><span className="font-[family-name:var(--font-display-src)] font-bold">
-              NET<span className="text-[var(--color-signal)]">QUEST</span>
-            </span>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-8 text-sm text-[var(--color-muted)]">
+          <span className="font-[family-name:var(--font-display-src)] font-bold text-[var(--color-text)]">
+            NET<span className="text-[var(--color-signal)]">QUEST</span>
           </span>
-          <span className="font-[family-name:var(--font-mono-src)] text-xs text-[var(--color-muted)]">
-            © {new Date().getFullYear()} · Mirabueno · Perualila · Quinones · Dela Cruz
+          <span className="flex items-center gap-2">
+            <Mail size={14} aria-hidden /> team@netquest.academy
           </span>
+          <span className="flex items-center gap-2">
+            <MapPin size={14} aria-hidden /> Caloocan, Philippines
+          </span>
+          <span>© {new Date().getFullYear()} Mirabueno, Perualila, Quinones, Dela Cruz</span>
         </div>
       </footer>
     </div>

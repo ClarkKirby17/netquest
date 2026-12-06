@@ -4,6 +4,7 @@ import { db, users, studentProfiles, courses, sections } from "@/db";
 import { requireRole } from "@/lib/guard";
 import { Card, CardHead, PageHead, Table, Th, Td, Empty, Pill } from "@/components/ui";
 import { approveStudent, rejectStudent, verifyStudentEmail } from "../actions";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 export default async function ApprovalsPage() {
   const me = await requireRole("instructor");
@@ -59,12 +60,12 @@ export default async function ApprovalsPage() {
                     ) : (
                       <form action={verifyStudentEmail}>
                         <input type="hidden" name="userId" value={r.id} />
-                        <button
+                        <SubmitButton
                           className="btn btn-ghost px-2.5 py-1 text-[.75rem]"
                           title="Confirm this address yourself if the code never arrived"
                         >
                           Verify manually
-                        </button>
+                        </SubmitButton>
                       </form>
                     )}
                   </Td>
@@ -72,13 +73,13 @@ export default async function ApprovalsPage() {
                     <div className="flex justify-end gap-2">
                       <form action={approveStudent}>
                         <input type="hidden" name="userId" value={r.id} />
-                        <button className="btn btn-primary px-3 py-1.5 text-[.82rem]">Approve</button>
+                        <SubmitButton className="btn btn-primary px-3 py-1.5 text-[.82rem]">Approve</SubmitButton>
                       </form>
                       <form action={rejectStudent}>
                         <input type="hidden" name="userId" value={r.id} />
-                        <button className="btn px-3 py-1.5 text-[.82rem] border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)]">
+                        <SubmitButton className="btn px-3 py-1.5 text-[.82rem] border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)]">
                           Reject
-                        </button>
+                        </SubmitButton>
                       </form>
                     </div>
                   </Td>

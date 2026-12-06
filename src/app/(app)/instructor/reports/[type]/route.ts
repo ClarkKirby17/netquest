@@ -1,6 +1,6 @@
 import { requireRole } from "@/lib/guard";
 import {
-  studentProgressReport, quizResultsReport, arcadeReport, leaderboardReport,
+  studentProgressReport, gameResultsReport, arcadeReport, leaderboardReport,
   toCsv, csvResponse,
 } from "@/lib/reports";
 import { db, auditLogs } from "@/db";
@@ -26,12 +26,12 @@ export async function GET(
           await studentProgressReport(me.userId)
         )
       );
-    case "quizzes":
+    case "games":
       return csvResponse(
-        `my-class-quizzes-${stamp}.csv`,
+        `my-class-game-assessments-${stamp}.csv`,
         toCsv(
-          ["Name", "Email", "Section", "Module", "Attempts", "Best %", "Passed", "Last attempt"],
-          await quizResultsReport(me.userId)
+          ["Name", "Email", "Section", "Module", "Game assessment", "Attempts", "Best %", "Passed", "Last attempt"],
+          await gameResultsReport(me.userId)
         )
       );
     case "arcade":

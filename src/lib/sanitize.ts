@@ -2,6 +2,9 @@
    unescaped in the student reader, so a compromised instructor account
    must not be able to plant script there. */
 
+import { isBlobVideoUrl, isYouTubeId } from "./embeds";
+import { decodeCheck, encodeCheck, newCheckKey } from "./lesson-checks/spec";
+
 const ALLOWED_TAGS = new Set([
   "p", "br", "strong", "b", "em", "i", "s", "u", "code", "pre",
   "h2", "h3", "h4", "blockquote", "ul", "ol", "li", "a", "img", "hr",
@@ -17,7 +20,36 @@ const ALLOWED_ATTRS: Record<string, Set<string>> = {
 };
 
 export function sanitizeHtml(input: string): string {
-  let html = input;
+  // NUL marks our own tokens below, so the author's text can't contain it.
+  let html = input.replace(/\u0000/g, "");
+
+  /* Lesson videos: keep only well-formed placeholders whose value
+     passes the checks in embeds.ts. They're parked as tokens so the
+     tag walk below (which drops every <div>) can't touch them. */
+  const embeds: string[] = [];
+  html = html.replace(
+    /<div\s+data-(youtube|video)\s*=\s*"([^"]*)"\s*>\s*<\/div>/gi,
+    (_m, kind: string, raw: string) => {
+      const value = raw.trim().replace(/&amp;/g, "&");
+      const ok = kind.toLowerCase() === "youtube" ? isYouTubeId(value) : isBlobVideoUrl(value);
+      if (!ok) return "";
+      embeds.push(`<div data-${kind.toLowerCase()}="${value.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></div>`);
+      return `\u0000EMBED${embeds.length - 1}\u0000`;
+    }
+  );
+
+  /* Lesson mini quizzes: the spec must decode and validate; it's then
+     re-encoded from the parsed value, so nothing extra rides along.
+     A copied quiz gets a fresh key so the two are tracked separately. */
+  const seenKeys = new Set<string>();
+  html = html.replace(/<div\s+data-quiz\s*=\s*"([^"]*)"\s*>\s*<\/div>/gi, (_m, enc: string) => {
+    const spec = decodeCheck(enc.trim());
+    if (!spec) return "";
+    if (seenKeys.has(spec.key)) spec.key = newCheckKey();
+    seenKeys.add(spec.key);
+    embeds.push(`<div data-quiz="${encodeCheck(spec)}"></div>`);
+    return `\u0000EMBED${embeds.length - 1}\u0000`;
+  });
 
   // Remove containers wholesale.
   html = html.replace(/<(script|style|iframe|object|embed|form|link|meta)[\s\S]*?<\/\1>/gi, "");
@@ -57,5 +89,6 @@ export function sanitizeHtml(input: string): string {
     return `<${t}${clean}${selfClose ? " /" : ""}>`;
   });
 
+  html = html.replace(/\u0000EMBED(\d+)\u0000/g, (_m, i: string) => embeds[Number(i)] ?? "");
   return html.trim();
 }

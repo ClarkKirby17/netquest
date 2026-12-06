@@ -7,8 +7,8 @@ import { Menu, X, LogOut, Bell, PanelLeftClose, PanelLeftOpen, Loader2 } from "l
 import { NAV, ROLE_LABEL } from "@/lib/nav";
 import type { Role } from "@/db/schema";
 import ProfileMenu from "./ProfileMenu";
-import { signOutAction } from "@/lib/auth-actions";
 import { cn } from "@/lib/utils";
+import SignOutButton from "./SignOutButton";
 
 const STORAGE_KEY = "nq:sidebar-collapsed";
 
@@ -37,12 +37,18 @@ export default function AppShell({
   /* Restore the saved preference. `ready` gates the width transition
      so the sidebar doesn't visibly snap on first paint. */
   useEffect(() => {
-    try {
-      setCollapsed(localStorage.getItem(STORAGE_KEY) === "1");
-    } catch {
-      /* storage unavailable — stay expanded */
-    }
+    const read = () => {
+      try {
+        setCollapsed(localStorage.getItem(STORAGE_KEY) === "1");
+      } catch {
+        /* storage unavailable — stay expanded */
+      }
+    };
+    read();
     setReady(true);
+    /* Settings → Preferences can change it while the page is open. */
+    window.addEventListener("nq:prefs", read);
+    return () => window.removeEventListener("nq:prefs", read);
   }, []);
 
   useEffect(() => {
@@ -135,24 +141,21 @@ export default function AppShell({
       </nav>
 
       <div className={cn("border-t border-[var(--color-line)]", mini ? "p-2" : "p-3")}>
-        <form action={signOutAction}>
-          <button
-            type="submit"
-            title={mini ? "Sign out" : undefined}
-            className={cn(
-              "group relative flex w-full items-center rounded-[10px] text-sm text-[var(--color-muted)] transition-colors hover:bg-[rgba(255,77,109,.08)] hover:text-[var(--color-alert)]",
-              mini ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"
-            )}
-          >
-            <LogOut size={17} className="shrink-0" />
-            {!mini && "Sign out"}
-            {mini && (
-              <span className="pointer-events-none absolute left-full z-50 ml-2 hidden whitespace-nowrap rounded-md border border-[var(--color-line)] bg-[var(--color-raised)] px-2.5 py-1.5 text-xs shadow-lg group-hover:block">
-                Sign out
-              </span>
-            )}
-          </button>
-        </form>
+        <SignOutButton
+          title={mini ? "Sign out" : undefined}
+          className={cn(
+            "group relative flex w-full items-center rounded-[10px] text-sm text-[var(--color-muted)] transition-colors hover:bg-[rgba(255,77,109,.08)] hover:text-[var(--color-alert)]",
+            mini ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"
+          )}
+        >
+          <LogOut size={17} className="shrink-0" />
+          {!mini && "Sign out"}
+          {mini && (
+            <span className="pointer-events-none absolute left-full z-50 ml-2 hidden whitespace-nowrap rounded-md border border-[var(--color-line)] bg-[var(--color-raised)] px-2.5 py-1.5 text-xs shadow-lg group-hover:block">
+              Sign out
+            </span>
+          )}
+        </SignOutButton>
       </div>
     </>
   );
@@ -212,7 +215,7 @@ export default function AppShell({
 
           <div className="ml-auto flex items-center gap-4">
             <Link
-              href={`/${role}/notifications`}
+              href="/account/notifications"
               className="relative text-[var(--color-muted)] transition-colors hover:text-[var(--color-signal)]"
               aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
             >

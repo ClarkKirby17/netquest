@@ -52,6 +52,9 @@ const TABLES = [
   "quizzes", "quiz_questions", "quiz_attempts",
   "gamification", "badges", "user_badges", "game_scores", "door_questions",
   "cli_missions", "cli_objectives",
+  "game_assessments", "game_questions", "game_question_choices",
+  "game_sessions", "game_session_answers", "game_interruptions", "lesson_check_results",
+  "game_assessment_progress",
   "notifications", "audit_logs", "app_settings",
   "verification_codes", "password_resets",
 ];

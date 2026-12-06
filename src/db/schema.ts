@@ -1,7 +1,8 @@
 import {
   pgTable, serial, integer, varchar, text, boolean, timestamp, date,
-  pgEnum, uniqueIndex, index, jsonb,
+  pgEnum, uniqueIndex, index, jsonb, uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /* ─────────────────────────── enums ─────────────────────────── */
 
@@ -116,8 +117,13 @@ export const lessonProgress = pgTable(
     userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     lessonId: integer("lesson_id").notNull().references(() => lessons.id, { onDelete: "cascade" }),
     furthestPage: integer("furthest_page").notNull().default(0),
+    /* "Every requirement met": reading, plus the lesson's game assessment
+       when one is published. Lessons completed before games existed stay
+       completed (grandfathered). */
     completed: boolean("completed").notNull().default(false),
     completedAt: timestamp("completed_at"),
+    /* When the last page was read. Set independently of `completed`. */
+    readCompletedAt: timestamp("read_completed_at"),
   },
   (t) => ({ uq: uniqueIndex("lp_user_lesson_idx").on(t.userId, t.lessonId) })
 );
@@ -333,6 +339,277 @@ export type CliMission = typeof cliMissions.$inferSelect;
 export type CliObjective = typeof cliObjectives.$inferSelect;
 export type CliObjectiveKind = (typeof cliObjectiveKindEnum.enumValues)[number];
 
+/* ─────────────────────── game assessments ───────────────────────
+   Graded Phaser games attached to lessons. Separate from the arcade
+   (game_scores / door_questions / cli_*), which is untouched.
+
+   Scores are computed only on the server from game_session_answers;
+   the browser never sends a score. RLS is enabled with no policies:
+   the app's server connection is unaffected, Supabase's public API
+   gets nothing. Authorization lives in src/lib/game-assessments.   */
+
+export const assessmentGameEnum = pgEnum("assessment_game", [
+  "network-explorer",
+  "packet-jumper",
+  "subnet-maze",
+  "firewall-defense",
+  "router-racing",
+  "door-challenge", // arcade only (sql/arcade-door-challenge.sql)
+  "packet-run", // arcade only (sql/arcade-packet-run.sql)
+  "net-cli", // a terminal (sql/arcade-net-cli.sql)
+  "packet-invaders", // sql/arcade-packet-invaders.sql
+  "botnet-boss", // sql/arcade-new-games.sql
+  "bit-breaker", // sql/arcade-new-games.sql
+  "signal-snake", // sql/arcade-new-games.sql
+  "ping-pong", // sql/arcade-new-games.sql
+  "packet-storm", // sql/arcade-new-games.sql
+  "data-center-chase", // sql/arcade-new-games.sql (shown as "Data Center Heist")
+]);
+export const assessmentStatusEnum = pgEnum("assessment_status", ["draft", "published"]);
+/* module = a module's final assessment; arcade = a standalone game on the
+   Arcade games page (no module, plays for leaderboard points). */
+export const gameAssessmentKindEnum = pgEnum("game_assessment_kind", ["module", "arcade"]);
+export const gameQuestionTypeEnum = pgEnum("game_question_type", [
+  "multiple_choice",
+  "true_false",
+  "matching",
+  "ordering",
+  "scenario",
+  "route_selection",
+  "decision",
+]);
+export const wrongAnswerPolicyEnum = pgEnum("wrong_answer_policy", ["move_on", "retry_with_penalty"]);
+export const gameSessionStatusEnum = pgEnum("game_session_status", [
+  "active",
+  "completed",
+  "interrupted",
+  "abandoned",
+  "expired",
+]);
+export const interruptionKindEnum = pgEnum("interruption_kind", [
+  "fullscreen_exit",
+  "visibility_hidden",
+  "window_blur",
+]);
+
+/* One per MODULE. When published, it is the module's final assessment
+   and replaces the module quiz for that module (modules without a
+   published game keep their quiz). Deleting a module that has one is
+   refused by the database (restrict); the admin delete action checks
+   first and explains why. */
+export const gameAssessments = pgTable(
+  "game_assessments",
+  {
+    id: serial("id").primaryKey(),
+    kind: gameAssessmentKindEnum("kind").notNull().default("module"),
+    /* Set for module games, null for arcade games (sql/arcade-games.sql
+       adds a CHECK for that). */
+    moduleId: integer("module_id").references(() => modules.id, { onDelete: "restrict" }),
+    /* Legacy from the per-lesson design (Phase 3). Always null now;
+       kept so the change stayed additive. */
+    lessonId: integer("lesson_id").references(() => lessons.id, { onDelete: "restrict" }),
+    instructorId: integer("instructor_id").references(() => users.id, { onDelete: "cascade" }), // unused in v1
+    game: assessmentGameEnum("game").notNull(),
+    title: varchar("title", { length: 160 }).notNull(),
+    description: text("description").notNull().default(""),
+    instructions: text("instructions").notNull().default(""),
+    status: assessmentStatusEnum("status").notNull().default("draft"),
+    passingScore: integer("passing_score").notNull().default(70), // percent
+    maxAttempts: integer("max_attempts").notNull().default(0), // 0 = unlimited
+    cooldownMinutes: integer("cooldown_minutes").notNull().default(0),
+    timeLimitSeconds: integer("time_limit_seconds"), // null = no limit
+    freeRestarts: integer("free_restarts").notNull().default(1), // 0–3
+    wrongAnswerPolicy: wrongAnswerPolicyEnum("wrong_answer_policy").notNull().default("retry_with_penalty"),
+    retryPenaltyPercent: integer("retry_penalty_percent").notNull().default(50),
+    requireFullscreen: boolean("require_fullscreen").notNull().default(true),
+    /* Per-game settings, validated with zod in lib/game-assessments/games.ts */
+    settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
+    /* Arcade: leaderboard points for a 100% run (scaled by score), and an
+       optional cover picture for the grid. */
+    pointsPerRun: integer("points_per_run").notNull().default(50),
+    /* Built in: the one arcade game per game type every student sees
+       from the start (lib/game-assessments/starter.ts). Can't be deleted. */
+    isBuiltin: boolean("is_builtin").notNull().default(false),
+    coverUrl: varchar("cover_url", { length: 500 }),
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+    publishedAt: timestamp("published_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    moduleUq: uniqueIndex("ga_module_idx").on(t.moduleId),
+    statusIdx: index("ga_status_idx").on(t.status),
+    kindIdx: index("ga_kind_idx").on(t.kind, t.status),
+    builtinUq: uniqueIndex("ga_builtin_game_idx").on(t.game).where(sql`is_builtin`),
+  })
+).enableRLS();
+
+export const gameQuestions = pgTable(
+  "game_questions",
+  {
+    id: serial("id").primaryKey(),
+    assessmentId: integer("assessment_id")
+      .notNull()
+      .references(() => gameAssessments.id, { onDelete: "cascade" }),
+    type: gameQuestionTypeEnum("type").notNull().default("multiple_choice"),
+    prompt: text("prompt").notNull(),
+    scenario: text("scenario"), // optional context: a routing table, a log line…
+    explanation: text("explanation").notNull().default(""),
+    imagePath: varchar("image_path", { length: 255 }),
+    points: integer("points").notNull().default(1),
+    sortOrder: integer("sort_order").notNull().default(0),
+    anchor: varchar("anchor", { length: 60 }), // game object key, e.g. "router-1"
+    archivedAt: timestamp("archived_at"), // soft delete once answers exist
+    /* Starter question on a built-in game; archived automatically when an
+       admin adds a question of their own. */
+    isStarter: boolean("is_starter").notNull().default(false),
+  },
+  (t) => ({ assessmentIdx: index("gq_assessment_idx").on(t.assessmentId, t.sortOrder) })
+).enableRLS();
+
+/* One shape for every question type:
+   single-answer types → isCorrect; matching → side + pairKey;
+   ordering → correctPosition. Answers are stored by choice id,
+   so shuffled display order never affects grading. */
+export const gameQuestionChoices = pgTable(
+  "game_question_choices",
+  {
+    id: serial("id").primaryKey(),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => gameQuestions.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    isCorrect: boolean("is_correct").notNull().default(false),
+    side: varchar("side", { length: 5 }), // "left" | "right" (matching)
+    pairKey: varchar("pair_key", { length: 40 }), // matching
+    correctPosition: integer("correct_position"), // ordering
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => ({ questionIdx: index("gqc_question_idx").on(t.questionId, t.sortOrder) })
+).enableRLS();
+
+/* One play-through. The id is a random uuid because it travels to the
+   browser. At most one live (non-preview) session per student per game. */
+export const gameSessions = pgTable(
+  "game_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    assessmentId: integer("assessment_id")
+      .notNull()
+      .references(() => gameAssessments.id, { onDelete: "restrict" }),
+    attemptNumber: integer("attempt_number").notNull(),
+    status: gameSessionStatusEnum("status").notNull().default("active"),
+    isPreview: boolean("is_preview").notNull().default(false), // admin preview, never counted
+    countsAsAttempt: boolean("counts_as_attempt").notNull().default(true),
+    restartOf: uuid("restart_of"), // previous session in the same attempt
+    questionIds: jsonb("question_ids").$type<number[]>().notNull(), // snapshot at start
+    startedAt: timestamp("started_at").notNull().defaultNow(),
+    lastActivityAt: timestamp("last_activity_at").notNull().defaultNow(),
+    pausedAt: timestamp("paused_at"), // non-null = paused
+    pausedMs: integer("paused_ms").notNull().default(0),
+    expiresAt: timestamp("expires_at").notNull(),
+    endedAt: timestamp("ended_at"),
+    score: integer("score").notNull().default(0),
+    maxScore: integer("max_score").notNull().default(0),
+    percent: integer("percent").notNull().default(0),
+    passed: boolean("passed").notNull().default(false),
+    bonusXp: integer("bonus_xp").notNull().default(0), // never affects percent
+    pointsAwarded: integer("points_awarded").notNull().default(0), // arcade leaderboard points
+    /* Net CLI: the commands typed this session; the server replays them to grade. */
+    cliLog: jsonb("cli_log").$type<string[]>(),
+  },
+  (t) => ({
+    oneActive: uniqueIndex("gsess_one_active_idx")
+      .on(t.userId, t.assessmentId)
+      .where(sql`status = 'active' AND is_preview = false`),
+    userIdx: index("gsess_user_idx").on(t.userId, t.assessmentId, t.startedAt),
+  })
+).enableRLS();
+
+/* Net CLI arcade games: the objectives the admin sets (the game has no
+   questions). Graded against the device config the commands produce. */
+export const gameCliObjectives = pgTable(
+  "game_cli_objectives",
+  {
+    id: serial("id").primaryKey(),
+    assessmentId: integer("assessment_id")
+      .notNull()
+      .references(() => gameAssessments.id, { onDelete: "cascade" }),
+    kind: cliObjectiveKindEnum("kind").notNull(),
+    iface: varchar("iface", { length: 40 }),
+    value: varchar("value", { length: 120 }),
+    value2: varchar("value2", { length: 120 }),
+    sortOrder: integer("sort_order").notNull().default(0),
+    /* On the built-in game; removed when an admin adds an objective of their own. */
+    isStarter: boolean("is_starter").notNull().default(false),
+  },
+  (t) => ({ assessmentIdx: index("gco_assessment_idx").on(t.assessmentId, t.sortOrder) })
+).enableRLS();
+export type GameCliObjective = typeof gameCliObjectives.$inferSelect;
+
+export const gameSessionAnswers = pgTable(
+  "game_session_answers",
+  {
+    id: serial("id").primaryKey(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => gameSessions.id, { onDelete: "cascade" }),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => gameQuestions.id, { onDelete: "restrict" }),
+    tryNumber: integer("try_number").notNull().default(1),
+    /* {choiceId} | {pairs: [[leftId, rightId]]} | {order: [ids]} */
+    response: jsonb("response").notNull(),
+    isCorrect: boolean("is_correct").notNull(),
+    pointsAwarded: integer("points_awarded").notNull().default(0),
+    answeredAt: timestamp("answered_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    uq: uniqueIndex("gsa_session_question_try_idx").on(t.sessionId, t.questionId, t.tryNumber),
+  })
+).enableRLS();
+
+export const gameInterruptions = pgTable(
+  "game_interruptions",
+  {
+    id: serial("id").primaryKey(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => gameSessions.id, { onDelete: "cascade" }),
+    kind: interruptionKindEnum("kind").notNull(),
+    occurredAt: timestamp("occurred_at").notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at"),
+    resolution: varchar("resolution", { length: 20 }), // resumed | restarted | abandoned
+  },
+  (t) => ({ sessionIdx: index("gi_session_idx").on(t.sessionId, t.occurredAt) })
+).enableRLS();
+
+/* Per-student summary of game_sessions, kept up to date by the server
+   so lesson and module pages don't scan sessions. Rebuildable. */
+export const gameAssessmentProgress = pgTable(
+  "game_assessment_progress",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    assessmentId: integer("assessment_id")
+      .notNull()
+      .references(() => gameAssessments.id, { onDelete: "cascade" }),
+    attemptsUsed: integer("attempts_used").notNull().default(0),
+    bestPercent: integer("best_percent").notNull().default(0),
+    passed: boolean("passed").notNull().default(false),
+    passedAt: timestamp("passed_at"),
+    lastSessionId: uuid("last_session_id"),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => ({ uq: uniqueIndex("gap_user_assessment_idx").on(t.userId, t.assessmentId) })
+).enableRLS();
+
+
 /* ─────────────────────────── platform ─────────────────────────── */
 
 export const notifications = pgTable(
@@ -403,3 +680,31 @@ export type Lesson = typeof lessons.$inferSelect;
 export type Role = (typeof roleEnum.enumValues)[number];
 export type GameSlug = (typeof gameSlugEnum.enumValues)[number];
 export type Difficulty = (typeof difficultyEnum.enumValues)[number];
+export type GameAssessment = typeof gameAssessments.$inferSelect;
+/* Lesson mini quizzes ("checks"). The questions live inside the lesson's
+   content (see lib/lesson-checks); this table only records each
+   student's tries and when they got it right. */
+export const lessonCheckResults = pgTable(
+  "lesson_check_results",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    lessonId: integer("lesson_id").notNull().references(() => lessons.id, { onDelete: "cascade" }),
+    checkKey: varchar("check_key", { length: 16 }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    passedAt: timestamp("passed_at"),
+    lastAnswerAt: timestamp("last_answer_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    uq: uniqueIndex("lcr_user_lesson_key_idx").on(t.userId, t.lessonId, t.checkKey),
+    lessonIdx: index("lcr_lesson_idx").on(t.lessonId),
+  })
+).enableRLS();
+
+export type GameQuestion = typeof gameQuestions.$inferSelect;
+export type GameQuestionChoice = typeof gameQuestionChoices.$inferSelect;
+export type GameSession = typeof gameSessions.$inferSelect;
+export type AssessmentGame = (typeof assessmentGameEnum.enumValues)[number];
+export type GameQuestionType = (typeof gameQuestionTypeEnum.enumValues)[number];
+export type GameAssessmentKind = (typeof gameAssessmentKindEnum.enumValues)[number];

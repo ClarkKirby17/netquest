@@ -1,31 +1,31 @@
 import Link from "next/link";
+import { Check, Clock } from "lucide-react";
+import { AuthHeading } from "@/components/auth/fields";
+
 export default function PendingPage() {
   return (
     <>
-      <span className="nq-eyebrow">email verified
-      </span>
-      <h1 className="mt-4 font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">
-        You&apos;re in the queue
-      </h1>
-      <p className="mt-3 leading-relaxed text-[var(--color-muted)]">
-        Your email is confirmed. Your account now waits for approval — students
-        are approved by their instructor, instructors by an admin. You&apos;ll be
-        able to sign in as soon as that happens.
-      </p>
+      <AuthHeading title="Almost there">
+        Your email is confirmed. The account now waits for approval: students by their instructor, instructors by an admin.
+        You can sign in as soon as that happens.
+      </AuthHeading>
 
-      <div className="nq-term mt-7">
-        <div className="dim">$ nq account --status</div>
-        <div className="out mt-1">
-          <span className="text-[var(--color-muted)]">email     </span>
-          <span className="text-[var(--color-signal)]">verified ✓</span>
-        </div>
-        <div className="out">
-          <span className="text-[var(--color-muted)]">approval  </span>
-          <span className="text-[var(--color-warn)]">pending…</span>
-        </div>
-      </div>
+      <ol className="mt-8 space-y-4">
+        <li className="flex items-center gap-3">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-signal-soft)] text-[var(--color-signal)]">
+            <Check size={15} aria-hidden />
+          </span>
+          <span>Email confirmed</span>
+        </li>
+        <li className="flex items-center gap-3">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[rgba(255,184,77,.12)] text-[var(--color-warn)]">
+            <Clock size={15} aria-hidden />
+          </span>
+          <span>Waiting for approval</span>
+        </li>
+      </ol>
 
-      <Link href="/login" className="btn btn-ghost mt-7">
+      <Link href="/login" className="btn btn-ghost mt-9">
         Back to sign in
       </Link>
     </>

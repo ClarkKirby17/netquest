@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { Space_Grotesk, Inter, JetBrains_Mono } from "next/font/google";
+import { Suspense } from "react";
+import NavProgress from "@/components/app/NavProgress";
+import ClientPrefs from "@/components/app/ClientPrefs";
 import "./globals.css";
 
 const display = Space_Grotesk({
@@ -19,12 +22,17 @@ const mono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "NetQuest — learn networking by playing it",
   description:
-    "A gamified networking academy: guided modules, real quizzes, an arcade of networking games, and live class leaderboards." };
+    "A gamified networking academy: guided modules, graded game assessments, an arcade of networking games, and live class leaderboards." };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body className={`${display.variable} ${body.variable} ${mono.variable}`}>
+        {/* useSearchParams needs a Suspense boundary. */}
+        <Suspense fallback={null}>
+          <NavProgress />
+        </Suspense>
+        <ClientPrefs />
         {children}
       </body>
     </html>

@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { updateProfile, type AccountState } from "./actions";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 const initial: AccountState = {};
 const inputCx =
@@ -38,9 +39,9 @@ export default function ProfileForm({ fullName, email }: { fullName: string; ema
         </p>
       )}
 
-      <button disabled={pending} className="btn btn-primary disabled:opacity-60">
+      <SubmitButton disabled={pending} className="btn btn-primary disabled:opacity-60">
         {pending ? "Saving…" : "Save profile"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

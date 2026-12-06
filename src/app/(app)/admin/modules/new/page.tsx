@@ -1,6 +1,7 @@
 import { PageHead, Card } from "@/components/ui";
 import { requireRole } from "@/lib/guard";
 import { createModule } from "../../actions";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 const inputCx =
   "w-full rounded-[10px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-3.5 py-2.5 text-[.925rem] outline-none transition-colors placeholder:text-[#3d4f6b] focus:border-[var(--color-signal)]";
@@ -22,7 +23,7 @@ export default async function NewModulePage() {
             <label htmlFor="description" className={labelCx}>Description</label>
             <textarea id="description" name="description" rows={3} placeholder="One or two sentences students will see on the module card." className={inputCx} />
           </div>
-          <button className="btn btn-primary">Create module</button>
+          <SubmitButton className="btn btn-primary">Create module</SubmitButton>
         </form>
       </Card>
     </>

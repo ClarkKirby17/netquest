@@ -33,6 +33,14 @@ export default function Error({
           works — if it doesn&apos;t, head back and take another route.
         </p>
 
+        {/* Development only: the actual message, so a screenshot is enough to fix it. */}
+        {process.env.NODE_ENV === "development" && (
+          <pre className="mt-5 max-h-60 overflow-auto whitespace-pre-wrap rounded-[10px] border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.06)] p-3 text-left font-[family-name:var(--font-mono-src)] text-[.72rem] text-[#ffc2cd]">
+            {error.message}
+            {error.stack ? "\n\n" + error.stack.split("\n").slice(1, 6).join("\n") : ""}
+          </pre>
+        )}
+
         {error.digest && (
           <p className="mt-4 font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
             reference {error.digest}

@@ -30,9 +30,16 @@ export const authConfig = {
       const { pathname } = request.nextUrl;
       const role = auth?.user?.role as Role | undefined;
 
-      // Signed-in users don't need the auth pages.
-      if (role && (pathname === "/login" || pathname === "/register")) {
+      // Signed-in users don't need the landing page or the auth pages.
+      // Covers every "Go home" link (error pages, 404, logo), since they all point at "/".
+      if (role && (pathname === "/" || pathname === "/login" || pathname === "/register")) {
         return Response.redirect(new URL(HOME_FOR[role], request.nextUrl));
+      }
+
+      // Game assessments: any signed-in role (students play, admins preview).
+      // The page checks the role and the assessment itself.
+      if (pathname === "/games" || pathname.startsWith("/games/")) {
+        return Boolean(role);
       }
 
       // Account settings: any signed-in role, but a session is required.

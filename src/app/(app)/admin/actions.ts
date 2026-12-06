@@ -10,6 +10,7 @@ import {
 import { sanitizeHtml } from "@/lib/sanitize";
 import bcrypt from "bcryptjs";
 import { requireRole } from "@/lib/guard";
+import { assessmentBlockingModuleDelete, removeAssessmentForModule } from "@/lib/game-assessments/admin";
 
 /* Admin and superadmin share these — superadmin inherits everything. */
 const ADMIN = ["admin", "superadmin"] as const;
@@ -344,6 +345,18 @@ export async function deleteModule(formData: FormData) {
 
   const target = await db.query.modules.findFirst({ where: eq(modules.id, id) });
   if (!target) return;
+
+  /* A game assessment with student attempts blocks the delete: the
+     attempt history would go with it. */
+  const blocking = await assessmentBlockingModuleDelete(id);
+  if (blocking) {
+    redirect(
+      `/admin/modules/${id}?error=${encodeURIComponent(
+        `Can't delete this module: students have attempts on its game assessment (${blocking}). Unpublish it instead.`
+      )}`
+    );
+  }
+  await removeAssessmentForModule(id);
 
   await db.delete(modules).where(eq(modules.id, id)); // lessons cascade
 

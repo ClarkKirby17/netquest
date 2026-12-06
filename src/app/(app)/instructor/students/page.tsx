@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/guard";
 import { Card, CardHead, PageHead, Table, Th, Td, Progress, Empty } from "@/components/ui";
 import ResetPasswordInline from "@/components/app/ResetPasswordInline";
 import { resetStudentPassword } from "../actions";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 export default async function StudentsPage({
   searchParams,
@@ -69,7 +70,7 @@ export default async function StudentsPage({
               className="w-full rounded-[8px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-3 py-2 text-sm outline-none focus:border-[var(--color-signal)]"
             />
           </div>
-          <button className="btn btn-primary px-4 py-2 text-sm"><Search size={14} /> Search</button>
+          <SubmitButton className="btn btn-primary px-4 py-2 text-sm"><Search size={14} /> Search</SubmitButton>
           <Link href="/instructor/students" className="btn btn-ghost px-4 py-2 text-sm">Reset</Link>
         </form>
       </Card>

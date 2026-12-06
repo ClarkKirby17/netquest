@@ -1,11 +1,12 @@
 import { and, count, eq, lt } from "drizzle-orm";
 import { Database, Trash2 } from "lucide-react";
 import {
-  db, users, studentProfiles, modules, lessons, quizAttempts, gameScores,
+  db, users, studentProfiles, modules, lessons, gameSessions, gameScores,
   notifications, auditLogs, verificationCodes, passwordResets, cliMissions } from "@/db";
 import { requireRole } from "@/lib/guard";
 import { Card, CardHead, PageHead, StatTile, Table, Th, Td } from "@/components/ui";
 import { runPurge } from "../actions";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 export default async function MaintenancePage() {
   await requireRole("superadmin");
@@ -18,7 +19,7 @@ export default async function MaintenancePage() {
   const one = async (q: Promise<{ n: number }[]>) => Number((await q)[0]?.n ?? 0);
 
   const userCount = await one(db.select({ n: count() }).from(users));
-  const attemptCount = await one(db.select({ n: count() }).from(quizAttempts));
+  const attemptCount = await one(db.select({ n: count() }).from(gameSessions));
   const runCount = await one(db.select({ n: count() }).from(gameScores));
   const auditCount = await one(db.select({ n: count() }).from(auditLogs));
 
@@ -47,7 +48,7 @@ export default async function MaintenancePage() {
     ["student_profiles", studentCount],
     ["modules", moduleCount],
     ["lessons", lessonCount],
-    ["quiz_attempts", attemptCount],
+    ["game_sessions", attemptCount],
     ["game_scores", runCount],
     ["cli_missions", missionCount],
     ["notifications", notifCount],
@@ -71,7 +72,7 @@ export default async function MaintenancePage() {
 
       <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile icon={Database} label="Total users" value={userCount} />
-        <StatTile icon={Database} label="Quiz attempts" value={attemptCount} tone="wire" />
+        <StatTile icon={Database} label="Game sessions" value={attemptCount} tone="wire" />
         <StatTile icon={Database} label="Arcade runs" value={runCount} tone="warn" />
         <StatTile icon={Database} label="Audit entries" value={auditCount} tone="plain" />
       </div>
@@ -109,12 +110,12 @@ export default async function MaintenancePage() {
                 </div>
                 <form action={runPurge}>
                   <input type="hidden" name="key" value={p.key} />
-                  <button
+                  <SubmitButton
                     className="btn btn-ghost px-3 py-1.5 text-[.82rem] disabled:opacity-40"
                     disabled={p.eligible === 0}
                   >
                     <Trash2 size={14} /> Purge
-                  </button>
+                  </SubmitButton>
                 </form>
               </div>
             ))}

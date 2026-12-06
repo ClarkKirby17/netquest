@@ -5,6 +5,7 @@ import { Save } from "lucide-react";
 import { Card, CardHead } from "@/components/ui";
 import { saveSettings, type SuperState } from "../actions";
 import type { SETTING_DEFAULTS } from "@/lib/settings";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 const initial: SuperState = {};
 const inputCx =
@@ -101,9 +102,9 @@ export default function SettingsForm({
             {state.error}
           </p>
         )}
-        <button disabled={pending} className="btn btn-primary disabled:opacity-60">
+        <SubmitButton disabled={pending} className="btn btn-primary disabled:opacity-60">
           <Save size={16} /> {pending ? "Saving…" : "Save settings"}
-        </button>
+        </SubmitButton>
       </div>
     </form>
   );

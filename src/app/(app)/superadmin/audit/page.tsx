@@ -5,6 +5,7 @@ import { db, auditLogs, users } from "@/db";
 import { requireRole } from "@/lib/guard";
 import { Card, CardHead, PageHead, Table, Th, Td, Pill, Empty } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 const PER_PAGE = 25;
 
@@ -122,7 +123,7 @@ export default async function AuditPage({
             <input id="to" name="to" type="date" defaultValue={to} className={inputCx} />
           </div>
           <div className="flex gap-2 sm:col-span-2 lg:col-span-5">
-            <button className="btn btn-primary px-4 py-2 text-sm"><Filter size={14} /> Apply</button>
+            <SubmitButton className="btn btn-primary px-4 py-2 text-sm"><Filter size={14} /> Apply</SubmitButton>
             <Link href="/superadmin/audit" className="btn btn-ghost px-4 py-2 text-sm">Reset</Link>
           </div>
         </form>

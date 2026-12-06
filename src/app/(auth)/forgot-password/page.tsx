@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthHeading } from "@/components/auth/fields";
 import ForgotForm from "./ForgotForm";
 
 export const dynamic = "force-dynamic";
@@ -6,16 +7,13 @@ export const dynamic = "force-dynamic";
 export default function ForgotPasswordPage() {
   return (
     <>
-      <h1 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">
-        Forgot your password?
-      </h1>
-      <p className="mt-2 text-sm text-[var(--color-muted)]">
-        Enter your email and we&apos;ll send a 6-digit code to reset it.
-      </p>
+      <AuthHeading title="Reset your password">
+        Enter the email you signed up with. If it has an account, we&apos;ll send a 6-digit code to set a new password.
+      </AuthHeading>
 
       <ForgotForm />
 
-      <p className="mt-8 border-t border-[var(--color-line)] pt-6 text-sm text-[var(--color-muted)]">
+      <p className="mt-8 text-sm text-[var(--color-muted)]">
         Remembered it?{" "}
         <Link href="/login" className="font-medium text-[var(--color-signal)] hover:underline">
           Back to sign in

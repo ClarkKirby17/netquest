@@ -57,9 +57,9 @@ export default async function StudentModulesPage() {
                       />
                     </div>
 
-                    {!locked && m.lessonsComplete && m.hasQuiz && !m.quizPassed && (
+                    {!locked && m.lessonsComplete && m.hasGame && !m.gamePassed && (
                       <p className="mt-3 rounded-[8px] border border-[rgba(255,184,77,.3)] bg-[rgba(255,184,77,.08)] px-3 py-2 text-xs text-[var(--color-warn)]">
-                        Lessons done — pass the module quiz to complete it.
+                        Lessons done. Pass the module&apos;s game assessment to complete it.
                       </p>
                     )}
 

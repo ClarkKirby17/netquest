@@ -42,7 +42,7 @@ function TeamCard({ member }: { member: Member }) {
         />
       )}
       <h3 className="mt-4 font-semibold">{member.name}</h3>
-      <p className="mt-1 font-[family-name:var(--font-mono-src)] text-[.7rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+      <p className="mt-1 text-sm text-[var(--color-muted)]">
         {member.role}
       </p>
     </article>

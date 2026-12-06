@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { and, count, desc, eq, gt, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNotNull, sql } from "drizzle-orm";
 import {
   Mail, GraduationCap, Users, CalendarDays, Trophy, Flame, Zap,
   BookOpen, Award, Settings, ArrowRight, Gamepad2, Check } from "lucide-react";
 import {
   db, users, studentProfiles, courses, sections, lessonProgress, lessons,
-  moduleProgress, quizAttempts, gameScores, userBadges, badges } from "@/db";
+  moduleProgress, gameScores, userBadges, badges, gameAssessmentProgress, gameSessions,
+  gameAssessments } from "@/db";
 import { requireRole } from "@/lib/guard";
 import { stateFor } from "@/lib/gamification";
 import { overallStats } from "@/lib/learning";
@@ -82,10 +83,10 @@ export default async function ProfilePage() {
     classSize = Number(total[0]?.n ?? 1);
   }
 
-  const quizPassed = await db
-    .select({ n: sql<number>`count(distinct ${quizAttempts.quizId})` })
-    .from(quizAttempts)
-    .where(and(eq(quizAttempts.userId, me.userId), eq(quizAttempts.passed, true)));
+  const gamesPassed = await db
+    .select({ n: count() })
+    .from(gameAssessmentProgress)
+    .where(and(eq(gameAssessmentProgress.userId, me.userId), eq(gameAssessmentProgress.passed, true)));
 
   const arcadeRuns = await db
     .select({ n: count() })
@@ -109,11 +110,19 @@ export default async function ProfilePage() {
     .orderBy(desc(lessonProgress.completedAt))
     .limit(4);
 
-  const recentQuizzes = await db
-    .select({ percent: quizAttempts.percent, passed: quizAttempts.passed, at: quizAttempts.submittedAt })
-    .from(quizAttempts)
-    .where(eq(quizAttempts.userId, me.userId))
-    .orderBy(desc(quizAttempts.submittedAt))
+  const recentGames = await db
+    .select({ title: gameAssessments.title, percent: gameSessions.percent, passed: gameSessions.passed, at: gameSessions.endedAt })
+    .from(gameSessions)
+    .innerJoin(gameAssessments, eq(gameAssessments.id, gameSessions.assessmentId))
+    .where(
+      and(
+        eq(gameSessions.userId, me.userId),
+        eq(gameSessions.isPreview, false),
+        eq(gameSessions.countsAsAttempt, true),
+        isNotNull(gameSessions.endedAt)
+      )
+    )
+    .orderBy(desc(gameSessions.endedAt))
     .limit(3);
 
   const recentRuns = await db
@@ -132,10 +141,10 @@ export default async function ProfilePage() {
         detail: l.title,
         at: l.at as Date,
         tone: "signal" as const })),
-    ...recentQuizzes.map((q) => ({
-      label: q.passed ? "Quiz passed" : "Quiz attempt",
-      detail: `${q.percent}%`,
-      at: q.at,
+    ...recentGames.map((q) => ({
+      label: q.passed ? "Module game passed" : "Module game attempt",
+      detail: `${q.title} · ${q.percent}%`,
+      at: q.at as Date,
       tone: q.passed ? ("signal" as const) : ("warn" as const) })),
     ...recentRuns.map((r) => ({
       label: GAMES[r.game as GameSlug]?.name ?? "Arcade run",
@@ -278,9 +287,9 @@ export default async function ProfilePage() {
                   </span>
                   <div>
                     <div className="font-[family-name:var(--font-display-src)] text-lg font-bold">
-                      {Number(quizPassed[0]?.n ?? 0)}
+                      {Number(gamesPassed[0]?.n ?? 0)}
                     </div>
-                    <div className="text-xs text-[var(--color-muted)]">quizzes passed</div>
+                    <div className="text-xs text-[var(--color-muted)]">module games passed</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">

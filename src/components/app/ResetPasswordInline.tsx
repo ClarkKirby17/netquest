@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { KeyRound, Copy, Check } from "lucide-react";
 import { useState } from "react";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 type State = { ok?: string; error?: string; tempPassword?: string };
 
@@ -50,13 +51,13 @@ export default function ResetPasswordInline({
   return (
     <form action={formAction}>
       <input type="hidden" name={idName} value={id} />
-      <button
+      <SubmitButton
         disabled={pending}
         title={`Issue a temporary password for ${name}`}
         className="btn btn-ghost px-2.5 py-1 text-[.78rem] disabled:opacity-50"
       >
         <KeyRound size={13} /> {pending ? "…" : "Reset"}
-      </button>
+      </SubmitButton>
       {state.error && (
         <span className="ml-2 text-[.7rem] text-[var(--color-alert)]">{state.error}</span>
       )}

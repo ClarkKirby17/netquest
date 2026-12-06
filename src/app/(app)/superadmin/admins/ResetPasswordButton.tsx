@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { KeyRound } from "lucide-react";
 import { resetAdminPassword, type SuperState } from "../actions";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 const initial: SuperState = {};
 
@@ -24,13 +25,13 @@ export default function ResetPasswordButton({ id, name }: { id: number; name: st
   return (
     <form action={action}>
       <input type="hidden" name="id" value={id} />
-      <button
+      <SubmitButton
         disabled={pending}
         title={`Issue a temporary password for ${name}`}
         className="btn btn-ghost px-2.5 py-1 text-[.78rem] disabled:opacity-50"
       >
         <KeyRound size={13} /> {pending ? "…" : "Reset"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

@@ -11,19 +11,16 @@ export default async function RegisterPage() {
     redirect("/login?closed=1");
   }
 
+  /* One after another: the pooler is small. */
+  const courseRows = await db.select().from(courses).orderBy(asc(courses.name));
+  const sectionRows = await db.select().from(sections).orderBy(asc(sections.name));
+  const taken = await db.select({ sectionId: instructorProfiles.sectionId }).from(instructorProfiles);
 
-// inside RegisterPage:
-const [courseRows, sectionRows, taken] = await Promise.all([
-  db.select().from(courses).orderBy(asc(courses.name)),
-  db.select().from(sections).orderBy(asc(sections.name)),
-  db.select({ sectionId: instructorProfiles.sectionId }).from(instructorProfiles),
-]);
-
-return (
-  <RegisterForm
-    courses={courseRows.map((c) => ({ id: c.id, name: c.name }))}
-    sections={sectionRows.map((s) => ({ id: s.id, name: s.name, courseId: s.courseId }))}
-    instructorSectionIds={taken.map((t) => t.sectionId)}
-  />
-);
+  return (
+    <RegisterForm
+      courses={courseRows.map((c) => ({ id: c.id, name: c.name }))}
+      sections={sectionRows.map((s) => ({ id: s.id, name: s.name, courseId: s.courseId }))}
+      instructorSectionIds={taken.map((t) => t.sectionId)}
+    />
+  );
 }

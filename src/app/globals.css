@@ -212,6 +212,27 @@
 .nq-editor-body a, .nq-prose a { color: var(--color-wire); text-decoration: underline; }
 .nq-editor-body img, .nq-prose img { max-width: 100%; border-radius: 10px; margin: .8em 0; }
 .nq-editor-body hr, .nq-prose hr { border: 0; border-top: 1px solid var(--color-line); margin: 1.2em 0; }
+
+/* Lesson videos (YouTube or uploaded), 16:9 and full width. */
+.nq-embed {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 1em 0;
+  overflow: hidden; border-radius: 12px; border: 1px solid var(--color-line); background: #000;
+}
+.nq-embed iframe, .nq-embed video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.nq-embed-video video { object-fit: contain; background: #000; }
+.nq-embed-edit { cursor: grab; }
+.nq-embed-edit.ProseMirror-selectednode { outline: 2px solid var(--color-signal); outline-offset: 2px; }
+.nq-embed-edit > div:first-child {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem;
+  color: var(--color-alert); font-size: .85rem; text-align: center;
+}
+.nq-embed-tag {
+  position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 6px;
+  background: rgba(0,0,0,.7); color: #fff; font-size: .7rem; cursor: pointer;
+}
+/* In the editor, clicks on a YouTube preview select the block (so it can
+   be moved or deleted) instead of going into the player. */
+.nq-embed-edit iframe { pointer-events: none; }
 .nq-editor-body table, .nq-prose table {
   width: 100%; border-collapse: collapse; margin: .8em 0; font-size: .92em;
 }
@@ -315,3 +336,397 @@ input:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 1000px var(--color-surface) inset;
   caret-color: var(--color-text);
 }
+
+/* ═════════════════ game assessments ═════════════════
+   Lightweight CSS motion for the game overlays, the lesson-end
+   transition and the Quick Mission countdown. Transform/opacity only,
+   so it stays smooth on low-end devices and never touches the game. */
+
+.nq-fade-in { animation: nq-fade .22s ease-out both; }
+.nq-pop-in { animation: nq-pop .28s cubic-bezier(.2, .9, .3, 1.2) both; }
+.nq-pulse { animation: nq-pulse-kf 1.6s ease-in-out infinite; }
+.nq-count-up { animation: nq-pop .6s cubic-bezier(.2, .9, .3, 1.2) both; }
+
+@keyframes nq-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nq-pop { from { opacity: 0; transform: scale(.94) translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes nq-pulse-kf { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+/* Game card thumbnail: a little network, drawn in CSS. */
+.nq-game-thumb {
+  background:
+    radial-gradient(circle at 30% 35%, rgba(0, 245, 160, .22) 0 6px, transparent 7px),
+    radial-gradient(circle at 70% 30%, rgba(0, 201, 255, .22) 0 6px, transparent 7px),
+    radial-gradient(circle at 55% 70%, rgba(0, 201, 255, .22) 0 6px, transparent 7px),
+    linear-gradient(135deg, var(--color-deep), var(--color-raised));
+  border-right: 1px solid var(--color-line);
+}
+
+/* Lesson end: the finished page settles in. */
+.nq-lesson-end { animation: nq-pop .5s cubic-bezier(.2, .9, .3, 1.2) both; }
+
+/* ── Quick Mission ── */
+.qm-backdrop {
+  background: radial-gradient(ellipse at center, rgba(0, 201, 255, .12), rgba(7, 13, 22, .97) 60%), var(--color-void);
+  animation: nq-fade .35s ease-out both;
+}
+.qm-scan {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 4px);
+  pointer-events: none;
+}
+.qm-rings { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.qm-rings span {
+  position: absolute;
+  width: 40vmin;
+  height: 40vmin;
+  border: 1px solid rgba(0, 245, 160, .35);
+  border-radius: 9999px;
+  animation: qm-ring 2.4s ease-out infinite;
+}
+.qm-rings span:nth-child(2) { animation-delay: .8s; }
+.qm-rings span:nth-child(3) { animation-delay: 1.6s; }
+@keyframes qm-ring { from { transform: scale(.4); opacity: .9; } to { transform: scale(2.4); opacity: 0; } }
+
+.qm-sub { animation: nq-fade .4s ease-out .1s both; }
+.qm-title {
+  animation: qm-title 1s cubic-bezier(.2, .9, .3, 1.15) both;
+  text-shadow: 0 0 28px rgba(0, 245, 160, .35);
+}
+@keyframes qm-title {
+  0% { opacity: 0; transform: scale(.6); letter-spacing: .3em; filter: blur(6px); }
+  60% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: scale(1); letter-spacing: -.01em; }
+}
+.qm-count {
+  animation: qm-count .85s cubic-bezier(.2, .9, .3, 1) both;
+  text-shadow: 0 0 40px rgba(0, 201, 255, .45);
+}
+@keyframes qm-count {
+  0% { opacity: 0; transform: scale(1.8); }
+  25% { opacity: 1; transform: scale(1); }
+  80% { opacity: 1; transform: scale(.92); }
+  100% { opacity: 0; transform: scale(.7); }
+}
+.qm-go {
+  animation: qm-go .65s cubic-bezier(.2, .9, .3, 1.3) both;
+  text-shadow: 0 0 60px rgba(0, 245, 160, .6);
+}
+@keyframes qm-go {
+  0% { opacity: 0; transform: scale(.4) rotate(-6deg); }
+  50% { opacity: 1; transform: scale(1.15) rotate(0); }
+  100% { opacity: 1; transform: scale(1.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nq-fade-in, .nq-pop-in, .nq-count-up, .nq-lesson-end,
+  .qm-backdrop, .qm-sub, .qm-title, .qm-count, .qm-go { animation: nq-fade .2s ease-out both; filter: none; }
+  .qm-rings { display: none; }
+  .nq-pulse { animation: none; }
+}
+
+/* Lesson mini quiz: the block in the editor */
+.nq-check-edit {
+  margin: 1em 0; padding: .85rem 1rem; border-radius: 12px;
+  border: 1px dashed rgba(0,245,160,.45); background: rgba(0,245,160,.05);
+}
+.nq-check-edit[data-selected] { outline: 2px solid var(--color-signal); outline-offset: 2px; }
+
+/* ── Loading feedback ───────────────────────────────────────────── */
+
+/* Top-of-screen bar while a page is loading (components/app/NavProgress). */
+.nq-navbar {
+  position: fixed; inset: 0 auto auto 0; z-index: 200; height: 3px; width: 0;
+  background: var(--color-signal);
+  box-shadow: 0 0 10px rgba(0, 245, 160, .6);
+  pointer-events: none;
+}
+.nq-navbar[data-state="loading"] { animation: nq-nav-trickle 8s cubic-bezier(.1, .7, .2, 1) forwards; }
+.nq-navbar[data-state="done"] {
+  width: 100%;
+  opacity: 0;
+  transition: width .2s ease-out, opacity .3s ease .15s;
+}
+@keyframes nq-nav-trickle {
+  0% { width: 0; }
+  10% { width: 35%; }
+  100% { width: 92%; }
+}
+
+/* A submit button that's working (components/ui/SubmitButton): the label
+   stays (so the size doesn't jump) but turns invisible, and a spinner
+   sits on top. */
+button[data-pending] {
+  position: relative;
+  color: transparent !important;
+  cursor: progress;
+}
+button[data-pending] > * { visibility: hidden; }
+button[data-pending]::after {
+  content: "";
+  position: absolute; inset: 0; margin: auto;
+  width: 1.05em; height: 1.05em;
+  border: 2px solid var(--nq-spin, var(--color-signal));
+  border-right-color: transparent;
+  border-radius: 999px;
+  animation: nq-spin .7s linear infinite;
+}
+.btn-primary[data-pending] { --nq-spin: #04130d; }
+@keyframes nq-spin { to { transform: rotate(360deg); } }
+
+/* "Loading game…" while the game engine downloads (PhaserHost). */
+.nq-game-loading {
+  position: absolute; inset: 0; z-index: 1;
+  display: grid; place-content: center; justify-items: center; gap: 14px;
+  background: var(--color-void);
+  color: var(--color-muted); font-size: .9rem;
+}
+.nq-game-loading-bar {
+  width: 160px; height: 4px; overflow: hidden; border-radius: 99px;
+  background: rgba(255, 255, 255, .06);
+}
+.nq-game-loading-bar::before {
+  content: ""; display: block; width: 40%; height: 100%; border-radius: inherit;
+  background: var(--color-signal);
+  animation: nq-game-load 1.1s ease-in-out infinite;
+}
+@keyframes nq-game-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .nq-navbar[data-state="loading"] { animation: none; width: 60%; }
+  .nq-game-loading-bar::before { animation: none; width: 100%; opacity: .5; }
+}
+
+/* ── Leaderboard podium ─────────────────────────────────────────── */
+.nq-podium {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end; gap: 12px; max-width: 720px; margin-inline: auto;
+}
+.nq-podium-spot { display: flex; flex-direction: column; min-width: 0; }
+.nq-podium-avatar {
+  display: grid; place-items: center; width: 64px; height: 64px; border-radius: 999px;
+  border: 3px solid; background: var(--color-raised);
+  font-family: var(--font-display-src); font-weight: 700; font-size: 1.15rem;
+}
+.nq-podium-spot[data-place="0"] .nq-podium-avatar { width: 84px; height: 84px; font-size: 1.5rem; }
+.nq-podium-block {
+  margin-top: 14px; display: grid; place-items: center;
+  border: 1px solid var(--color-line); border-top: 3px solid; border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(180deg, rgba(21,31,49,.95), rgba(10,18,32,.6));
+}
+.nq-podium-spot[data-place="0"] .nq-podium-block { height: 132px; }
+.nq-podium-spot[data-place="1"] .nq-podium-block { height: 96px; }
+.nq-podium-spot[data-place="2"] .nq-podium-block { height: 70px; }
+@media (max-width: 480px) {
+  .nq-podium { gap: 6px; }
+  .nq-podium-avatar { width: 48px; height: 48px; font-size: .95rem; }
+  .nq-podium-spot[data-place="0"] .nq-podium-avatar { width: 60px; height: 60px; font-size: 1.1rem; }
+}
+
+/* ── Achievements ───────────────────────────────────────────────── */
+.nq-ach-glow {
+  position: absolute; right: -120px; top: -160px; width: 420px; height: 420px; border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(0,245,160,.12), transparent);
+  pointer-events: none;
+}
+/* Level ladder: one segment per level, the current one lit. */
+.nq-ladder { display: flex; gap: 5px; max-width: 420px; }
+.nq-ladder li { flex: 1; height: 8px; border-radius: 3px; background: rgba(255,255,255,.07); }
+.nq-ladder li[data-state="done"] { background: rgba(0,245,160,.45); }
+.nq-ladder li[data-state="now"] { background: var(--color-signal); box-shadow: 0 0 10px rgba(0,245,160,.6); }
+
+.nq-badge {
+  display: flex; gap: 14px; align-items: flex-start; padding: 16px;
+  border-radius: 14px; border: 1px solid var(--color-line);
+  background: linear-gradient(180deg, rgba(21,31,49,.8), rgba(15,24,38,.9));
+}
+.nq-badge-medal {
+  position: relative; flex-shrink: 0; display: grid; place-items: center;
+  width: 54px; height: 54px; border-radius: 999px;
+}
+.nq-badge-on { border-color: rgba(0,245,160,.3); }
+.nq-badge-on .nq-badge-medal {
+  color: var(--color-void);
+  background: radial-gradient(circle at 35% 30%, #7dffd0, var(--color-signal) 55%, var(--color-signal-dim));
+  box-shadow: 0 0 0 3px rgba(0,245,160,.15), 0 0 22px rgba(0,245,160,.3);
+}
+.nq-badge-off .nq-badge-medal {
+  color: var(--color-faint);
+  background: rgba(255,255,255,.04);
+  border: 1px dashed rgba(255,255,255,.12);
+}
+.nq-badge-off h3 { color: var(--color-muted); }
+.nq-badge-lock {
+  position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center;
+  width: 20px; height: 20px; border-radius: 999px;
+  background: var(--color-raised); border: 1px solid var(--color-line); color: var(--color-muted);
+}
+
+/* ── Student dashboard ──────────────────────────────────────────── */
+.nq-dash-hero {
+  position: relative; overflow: hidden; padding: 28px;
+  border-radius: 20px; border: 1px solid var(--color-line);
+  background:
+    radial-gradient(600px 260px at 0% 0%, rgba(0,245,160,.14), transparent 70%),
+    radial-gradient(500px 300px at 100% 100%, rgba(0,201,255,.12), transparent 70%),
+    linear-gradient(180deg, #111c2e, #0b1424);
+}
+@media (min-width: 640px) { .nq-dash-hero { padding: 36px; } }
+.nq-dash-hero-grid {
+  position: absolute; inset: 0; opacity: .5; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(90deg, #000, transparent 70%);
+}
+
+/* Module route: hops connected by a line, like a traceroute. */
+.nq-route { display: flex; gap: 0; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; }
+.nq-route li { position: relative; flex: 0 0 116px; }
+.nq-route li + li::before {
+  content: ""; position: absolute; top: 19px; right: calc(50% + 20px); width: calc(100% - 40px); height: 2px;
+  background: var(--color-line);
+}
+.nq-route li[data-state="done"] + li::before,
+.nq-route li[data-state="done"] + li[data-state="now"]::before { background: var(--color-signal); }
+.nq-route-hop { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; border-radius: 10px; padding: 0 4px; }
+.nq-route-node {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px;
+  font-family: var(--font-display-src); font-weight: 700; font-size: .95rem;
+  border: 2px solid var(--color-line); background: var(--color-deep); color: var(--color-faint);
+}
+.nq-route li[data-state="done"] .nq-route-node { background: var(--color-signal); border-color: var(--color-signal); color: var(--color-void); }
+.nq-route li[data-state="now"] .nq-route-node {
+  border-color: var(--color-signal); color: var(--color-signal);
+  box-shadow: 0 0 0 5px rgba(0,245,160,.12), 0 0 18px rgba(0,245,160,.35);
+}
+.nq-route-label {
+  font-size: .78rem; line-height: 1.25; color: var(--color-muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.nq-route li[data-state="now"] .nq-route-label { color: var(--color-text); font-weight: 600; }
+.nq-route li[data-state="locked"] .nq-route-label { color: var(--color-faint); }
+a.nq-route-hop:hover .nq-route-node { transform: translateY(-2px); }
+a.nq-route-hop:focus-visible { outline: 2px solid var(--color-signal); outline-offset: 3px; }
+
+/* ── Preferences set in Settings (components/app/ClientPrefs) ───── */
+html[data-text-size="large"] { font-size: 112.5%; }
+html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[data-reduce-motion="1"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ── Arcade games (y8-style portal) ─────────────────────────────── */
+.nq-art { display: grid; place-items: center; overflow: hidden; background-color: var(--color-raised); }
+.nq-art-icon { color: rgba(255,255,255,.85); filter: drop-shadow(0 6px 24px rgba(0,0,0,.45)); }
+.nq-art-explorer { background: radial-gradient(circle at 25% 30%, #2dffb3 0, transparent 45%), linear-gradient(135deg, #00a77a, #075c6b); }
+.nq-art-jumper   { background: radial-gradient(circle at 75% 25%, #b38cff 0, transparent 45%), linear-gradient(135deg, #5b3fd6, #1d2a78); }
+.nq-art-maze     { background: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 2px, transparent 2px 22px), repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 2px, transparent 2px 22px), linear-gradient(135deg, #0e8aa8, #0b2f55); }
+.nq-art-firewall { background: radial-gradient(circle at 70% 80%, #ffb84d 0, transparent 50%), linear-gradient(135deg, #e0435f, #6b1730); }
+.nq-art-racing   { background: repeating-linear-gradient(120deg, rgba(255,255,255,.08) 0 10px, transparent 10px 34px), linear-gradient(135deg, #f5a524, #a3420e); }
+
+.nq-arcade-feature {
+  position: relative; display: block; min-height: 300px; overflow: hidden;
+  border-radius: 20px; border: 1px solid var(--color-line);
+}
+.nq-arcade-feature .nq-art-icon { opacity: .35; transform: translateX(28%); }
+.nq-arcade-feature-shade {
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(7,13,22,.92) 0%, rgba(7,13,22,.55) 55%, rgba(7,13,22,.1) 100%);
+}
+.nq-arcade-feature:focus-visible, .nq-arcade-tile:focus-visible { outline: 2px solid var(--color-signal); outline-offset: 3px; }
+
+.nq-arcade-tile {
+  display: block; overflow: hidden; border-radius: 14px;
+  border: 1px solid var(--color-line); background: var(--color-surface);
+  transition: border-color .18s ease, transform .18s ease;
+}
+.nq-arcade-tile:hover { border-color: rgba(0,245,160,.45); transform: translateY(-3px); }
+.nq-arcade-play {
+  position: absolute; inset: 0; margin: auto; display: grid; place-items: center;
+  width: 56px; height: 56px; border-radius: 999px;
+  background: var(--color-signal); color: var(--color-void);
+  opacity: 0; transform: scale(.8); transition: opacity .18s ease, transform .18s ease;
+  box-shadow: 0 8px 30px rgba(0,0,0,.45);
+}
+.nq-arcade-tile:hover .nq-arcade-play, .nq-arcade-tile:focus-visible .nq-arcade-play { opacity: 1; transform: scale(1); }
+.nq-arcade-thumb { background: linear-gradient(135deg, var(--color-deep), var(--color-raised)); }
+.nq-art-door { background: repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 3px, transparent 3px 46px), radial-gradient(circle at 50% 45%, #6f8cff 0, transparent 45%), linear-gradient(135deg, #2a3f73, #0d1730); }
+.nq-art-cli { background: repeating-linear-gradient(0deg, rgba(0,245,160,.06) 0 2px, transparent 2px 6px), linear-gradient(135deg, #0b2a22, #04110d); }
+.nq-art-run { background: repeating-linear-gradient(90deg, rgba(0,201,255,.12) 0 2px, transparent 2px 40px), linear-gradient(180deg, transparent 62%, rgba(0,201,255,.35) 62% 64%, transparent 64%), linear-gradient(135deg, #00866a, #08324a); }
+
+/* ══════════════════════════════════════════════════════════════
+   AUTH: the patch panel (one port per game). On load the link
+   lights come up once, left to right; after that only a faint
+   activity flicker. Reduced motion: lit, still.
+   ══════════════════════════════════════════════════════════════ */
+.nq-rack {
+  border: 1px solid #22324d;
+  border-radius: 10px;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,0) 40%),
+    #0c1524;
+  box-shadow: inset 0 -2px 0 rgba(0,0,0,.35), 0 18px 50px rgba(0,0,0,.35);
+}
+.nq-rack-ear { width: 10px; height: 10px; border-radius: 999px; background: #04090f; box-shadow: inset 0 1px 1px rgba(255,255,255,.08); }
+.nq-port {
+  position: relative;
+  aspect-ratio: 1 / 0.82;
+  border-radius: 4px;
+  background: #03070d;
+  box-shadow: inset 0 0 0 1px #1b2940, inset 0 6px 10px rgba(0,0,0,.6);
+  /* the RJ45 latch notch */
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 68% 78%, 68% 100%, 32% 100%, 32% 78%, 0 78%);
+}
+.nq-port::after { /* the eight copper pins */
+  content: "";
+  position: absolute; left: 14%; right: 14%; top: 10%; height: 18%;
+  background: repeating-linear-gradient(90deg, #b08b3a 0 2px, transparent 2px 5px);
+  opacity: .55;
+}
+.nq-led {
+  width: 7px; height: 7px; border-radius: 2px;
+  background: #1a2638;
+  animation: nq-link-up .35s ease-out forwards;
+  animation-delay: calc(.35s + var(--i) * .16s);
+}
+.nq-led-act {
+  background: #1a2638;
+  animation: nq-act-up .35s ease-out forwards, nq-activity 2.6s steps(1) infinite;
+  animation-delay: calc(.45s + var(--i) * .16s), calc(2s + var(--i) * .37s);
+}
+@keyframes nq-link-up { to { background: var(--color-signal); box-shadow: 0 0 8px rgba(0,245,160,.7); } }
+@keyframes nq-act-up { to { background: #ffb84d; box-shadow: 0 0 6px rgba(255,184,77,.6); } }
+@keyframes nq-activity { 0%, 70% { opacity: 1; } 72% { opacity: .2; } 78% { opacity: 1; } 84% { opacity: .3; } 90% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .nq-led { animation: none; background: var(--color-signal); }
+  .nq-led-act { animation: none; background: #ffb84d; }
+}
+
+/* Auth fields: sentence-case labels, a calm field, a clear focus. */
+.nq-field {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid #23334f;
+  background: #0b1423;
+  padding: .72rem .9rem;
+  font-size: .95rem;
+  outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.nq-field::placeholder { color: #45597a; }
+.nq-field:hover { border-color: #2e4265; }
+.nq-field:focus { border-color: var(--color-signal); box-shadow: 0 0 0 3px rgba(0,245,160,.14); }
+.nq-field[aria-invalid="true"] { border-color: var(--color-alert); }
+.nq-field:disabled { opacity: .45; cursor: not-allowed; }
+.nq-art-invaders { background: radial-gradient(circle at 50% 100%, rgba(0,245,160,.35) 0, transparent 45%), radial-gradient(1px 1px at 20% 30%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 70% 20%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 40% 65%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 85% 55%, #fff 50%, transparent 51%), linear-gradient(180deg, #1a0b33, #03060c); }
+.nq-art-boss { background: radial-gradient(circle at 50% 22%, rgba(255,77,109,.55) 0, transparent 30%), repeating-linear-gradient(0deg, rgba(255,77,109,.12) 0 2px, transparent 2px 9px), radial-gradient(circle at 50% 110%, rgba(0,201,255,.3) 0, transparent 45%), linear-gradient(180deg, #2a0714, #05030a); }
+.nq-art-breaker { background: linear-gradient(90deg, transparent 0 4%, #ff4d6d 4% 30%, transparent 30% 37%, #ffd166 37% 63%, transparent 63% 70%, #00c9ff 70% 96%, transparent 96%) 0 18% / 100% 10% no-repeat, linear-gradient(90deg, transparent 0 20%, #ff8a4d 20% 47%, transparent 47% 54%, #00f5a0 54% 80%, transparent 80%) 0 32% / 100% 10% no-repeat, linear-gradient(#00f5a0, #00f5a0) 50% 88% / 30% 5% no-repeat, linear-gradient(180deg, #071a2b, #030812); }
+.nq-art-snake { background: linear-gradient(#00f5a0, #00f5a0) 20% 70% / 45% 8% no-repeat, linear-gradient(#00f5a0, #00f5a0) 61% 46% / 6% 30% no-repeat, linear-gradient(#ffb84d, #ffb84d) 82% 28% / 7% 9% no-repeat, radial-gradient(circle, #0d2a20 1px, transparent 1.5px) 0 0 / 12px 12px, linear-gradient(180deg, #06140f, #020806); }
+.nq-art-pong { background: linear-gradient(#00f5a0, #00f5a0) 8% 60% / 4% 26% no-repeat, linear-gradient(#ff4d6d, #ff4d6d) 92% 35% / 4% 26% no-repeat, radial-gradient(circle at 58% 42%, #e8f4ff 0 4%, transparent 4.5%), repeating-linear-gradient(180deg, #0d2233 0 8%, transparent 8% 14%) 50% 0 / 2% 100% no-repeat, linear-gradient(180deg, #071624, #040a10); }
+.nq-art-storm { background: radial-gradient(circle at 50% 55%, rgba(0,245,160,.35) 0, transparent 18%), radial-gradient(circle at 18% 25%, #ff4d6d 0 3%, transparent 3.5%), radial-gradient(circle at 82% 30%, #ffb84d 0 3.5%, transparent 4%), radial-gradient(circle at 75% 80%, #b38cff 0 3%, transparent 3.5%), radial-gradient(circle at 25% 78%, #ff4d6d 0 2.5%, transparent 3%), linear-gradient(#0c1a2a 1px, transparent 1px) 0 0 / 16px 16px, linear-gradient(90deg, #0c1a2a 1px, transparent 1px) 0 0 / 16px 16px, #05070d; }
+.nq-art-heist { background: conic-gradient(from 100deg at 78% 30%, transparent 0deg, rgba(255,209,102,.35) 20deg, rgba(255,209,102,.12) 50deg, transparent 70deg), repeating-linear-gradient(90deg, #222e42 0 14%, transparent 14% 20%) 0 38% / 100% 9% no-repeat, repeating-linear-gradient(90deg, transparent 0 6%, #222e42 6% 22%, transparent 22% 28%) 0 68% / 100% 9% no-repeat, linear-gradient(180deg, #0a1018, #04060b); }

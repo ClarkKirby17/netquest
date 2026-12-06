@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { UserPlus } from "lucide-react";
 import { createAdmin, type SuperState } from "../actions";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 const initial: SuperState = {};
 const inputCx =
@@ -42,9 +43,9 @@ export default function CreateAdminForm() {
         </p>
       )}
 
-      <button disabled={pending} className="btn btn-primary w-full disabled:opacity-60">
+      <SubmitButton disabled={pending} className="btn btn-primary w-full disabled:opacity-60">
         <UserPlus size={16} /> {pending ? "Creating…" : "Create admin"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

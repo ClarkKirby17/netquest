@@ -1,5 +1,6 @@
 import RichEditor from "@/components/editor/RichEditor";
 import { saveLesson } from "./actions";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 const inputCx =
   "w-full rounded-[10px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-3.5 py-2.5 text-[.925rem] outline-none transition-colors placeholder:text-[#3d4f6b] focus:border-[var(--color-signal)]";
@@ -36,7 +37,7 @@ export default function LessonForm({
         <RichEditor name="contentHtml" initialHtml={lesson?.contentHtml ?? ""} />
       </div>
 
-      <button className="btn btn-primary">{lesson ? "Save lesson" : "Create lesson"}</button>
+      <SubmitButton className="btn btn-primary">{lesson ? "Save lesson" : "Create lesson"}</SubmitButton>
     </form>
   );
 }

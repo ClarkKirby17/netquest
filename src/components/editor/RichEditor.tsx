@@ -3,6 +3,10 @@
 import { useEditor, EditorContent } from "@tiptap/react";
 import { useRef, useState } from "react";
 import { uploadImage } from "@/lib/uploads";
+import { upload } from "@vercel/blob/client";
+import { YouTubeEmbed, VideoEmbed } from "./MediaEmbeds";
+import { LessonCheck } from "./LessonCheckNode";
+import { parseYouTubeId, VIDEO_MAX_BYTES, VIDEO_TYPES } from "@/lib/embeds";
 import StarterKit from "@tiptap/starter-kit";
 import Table from "@tiptap/extension-table";
 import TableRow from "@tiptap/extension-table-row";
@@ -15,7 +19,7 @@ import {
   Bold, Italic, Strikethrough, Code, Heading2, Heading3, List, ListOrdered,
   Quote, Minus, Link2, Image as ImageIcon, Table as TableIcon,
   Rows3, Columns3, Trash2, Undo2, Redo2, SquareSplitVertical,
-  Upload, Loader2 } from "lucide-react";
+  Upload, Loader2, Youtube, Film, ListChecks } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* The editor the old plain <textarea> should have been: bold, italic,
@@ -33,6 +37,8 @@ export default function RichEditor({
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
+  const [videoPct, setVideoPct] = useState<number | null>(null);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -45,6 +51,9 @@ export default function RichEditor({
       TableCell,
       Link.configure({ openOnClick: false, autolink: true }),
       Image,
+      YouTubeEmbed,
+      VideoEmbed,
+      LessonCheck,
       Placeholder.configure({ placeholder }),
     ],
     content: initialHtml,
@@ -97,6 +106,54 @@ export default function RichEditor({
     editor.chain().focus().setImage({ src: res.url }).run();
   };
 
+  /* YouTube: the lesson keeps only the video id; the reader builds the
+     player (youtube-nocookie.com) when a student opens the page. */
+  const addYouTube = () => {
+    const raw = window.prompt("YouTube link (watch, youtu.be, shorts or embed link)");
+    if (!raw) return;
+    const id = parseYouTubeId(raw);
+    if (!id) {
+      setUploadError("That doesn't look like a YouTube video link.");
+      return;
+    }
+    setUploadError(null);
+    editor.chain().focus().insertContent({ type: "youtubeEmbed", attrs: { id } }).run();
+  };
+
+  /* Videos go straight from this browser to Blob storage (the app's
+     server can't take files this big). /api/blob/video checks the
+     signed-in role and pins type and size before handing out a token. */
+  const handleVideo = async (file: File) => {
+    setUploadError(null);
+    if (!(VIDEO_TYPES as readonly string[]).includes(file.type)) {
+      setUploadError("Videos must be MP4 or WebM.");
+      return;
+    }
+    if (file.size > VIDEO_MAX_BYTES) {
+      setUploadError(`That video is ${(file.size / 1048576).toFixed(0)} MB. The limit is ${VIDEO_MAX_BYTES / 1048576} MB — compress it, or upload it to YouTube and use the YouTube button.`);
+      return;
+    }
+    const ext = file.type === "video/webm" ? "webm" : "mp4";
+    const base =
+      file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "-").replace(/-+/g, "-").slice(0, 40) || "video";
+    setVideoPct(0);
+    try {
+      const blob = await upload(`lesson-videos/${base}.${ext}`, file, {
+        access: "public",
+        handleUploadUrl: "/api/blob/video",
+        contentType: file.type,
+        multipart: file.size > 20 * 1048576,
+        onUploadProgress: ({ percentage }) => setVideoPct(Math.round(percentage)),
+      });
+      editor.chain().focus().insertContent({ type: "videoEmbed", attrs: { src: blob.url } }).run();
+    } catch (e) {
+      console.error("Video upload failed:", e);
+      setUploadError("Video upload failed. Check your connection and try again.");
+    } finally {
+      setVideoPct(null);
+    }
+  };
+
   const addPageBreak = () => {
     /* The reader splits lesson content on a paragraph containing
        exactly [[page]] — same convention as v1. */
@@ -133,6 +190,13 @@ export default function RichEditor({
         >
           {uploading ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
         </Btn>
+        <Btn on={addYouTube} label="YouTube video"><Youtube size={15} /></Btn>
+        <Btn
+          on={() => videoPct === null && videoInput.current?.click()}
+          label={videoPct !== null ? `Uploading video… ${videoPct}%` : "Upload a video (MP4/WebM, up to 200 MB)"}
+        >
+          {videoPct !== null ? <Loader2 size={15} className="animate-spin" /> : <Film size={15} />}
+        </Btn>
         <Btn
           on={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
           active={inTable}
@@ -154,6 +218,12 @@ export default function RichEditor({
         <Btn on={addPageBreak} label="Page break — splits the lesson into reader pages">
           <SquareSplitVertical size={15} />
         </Btn>
+        <Btn
+          on={() => editor.chain().focus().insertContent({ type: "lessonCheck", attrs: { spec: "", autoOpen: true } }).run()}
+          label="Mini quiz — students must answer it correctly to go to the next page"
+        >
+          <ListChecks size={15} />
+        </Btn>
 
         <div className="ml-auto flex items-center gap-0.5">
           <Btn on={() => editor.chain().focus().undo().run()} label="Undo"><Undo2 size={15} /></Btn>
@@ -173,6 +243,30 @@ export default function RichEditor({
         }}
       />
 
+      <input
+        ref={videoInput}
+        type="file"
+        accept="video/mp4,video/webm"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) handleVideo(f);
+          e.target.value = "";
+        }}
+      />
+
+      {videoPct !== null && (
+        <div className="border-b border-[var(--color-line)] px-4 py-2.5 text-sm text-[var(--color-muted)]">
+          <div className="mb-1.5 flex justify-between">
+            <span>Uploading video — keep this page open and don&apos;t save until it finishes.</span>
+            <span className="font-[family-name:var(--font-mono-src)]">{videoPct}%</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-[rgba(255,255,255,.06)]">
+            <div className="h-full bg-[var(--color-signal)] transition-[width]" style={{ width: `${videoPct}%` }} />
+          </div>
+        </div>
+      )}
+
       {uploadError && (
         <div className="border-b border-[var(--color-line)] bg-[rgba(255,77,109,.08)] px-4 py-2.5 text-sm text-[var(--color-alert)]">
           {uploadError}
@@ -185,7 +279,7 @@ export default function RichEditor({
       <HiddenSync name={name} editor={editor} />
 
       <div className="border-t border-[var(--color-line)] px-4 py-2 font-[family-name:var(--font-mono-src)] text-[.65rem] text-[var(--color-muted)]">
-        tip: the page-break button splits this lesson into pages in the student reader
+        tip: the page-break button splits this lesson into pages in the student reader · videos play in full for students · a mini quiz locks the next page until it’s answered
       </div>
     </div>
   );
