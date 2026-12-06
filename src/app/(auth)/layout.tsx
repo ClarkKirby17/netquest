@@ -1,8 +1,8 @@
 import Link from "next/link";
-import PatchPanel from "@/components/auth/PatchPanel";
+import PatchPanel, { gameCountWord } from "@/components/auth/PatchPanel";
 
 /* Sign-in, sign-up and password pages. The form sits on the left; the
-   right side shows the eight games as ports on a patch panel, the one
+   right side shows the games as ports on a patch panel, the one
    picture of what you're signing in to. Small screens get a slim strip
    of the same panel above the form. */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -29,10 +29,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <aside className="relative hidden overflow-hidden border-l border-[var(--color-line)] bg-[#08101c] lg:flex lg:flex-col lg:justify-center lg:px-14 xl:px-20">
         <div className="max-w-[34rem]">
           <h2 className="font-[family-name:var(--font-display-src)] text-[2.1rem] font-bold leading-[1.1] tracking-tight">
-            Eight games, patched in and waiting.
+            {gameCountWord(true)} games, patched in and waiting.
           </h2>
           <p className="mt-4 max-w-md leading-relaxed text-[var(--color-muted)]">
-            Every module ends in one of them, and the arcade keeps all eight open between lessons.
+            Every module ends in one of them, the arcade keeps all {gameCountWord()} open between lessons, and a Net CLI final
+            assessment closes out the course.
           </p>
         </div>
 

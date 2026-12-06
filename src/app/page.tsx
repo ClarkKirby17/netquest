@@ -3,7 +3,8 @@ import { ArrowRight, Mail, MapPin } from "lucide-react";
 import TraceHero from "@/components/landing/TraceHero";
 import TeamGrid from "@/components/landing/TeamGrid";
 import GameArt from "@/components/arcade/GameArt";
-import { ASSESSMENT_GAMES, GAMES } from "@/lib/game-assessments/games";
+import { GAMES } from "@/lib/game-assessments/games";
+import { PANEL_GAMES, gameCountWord } from "@/components/auth/PatchPanel";
 
 /* Drop photos into public/team/ using these filenames. Square images
    look best — around 400x400. Any card without a photo falls back to
@@ -20,7 +21,7 @@ const TEAM = [
 const PATH = [
   { title: "Read the lessons", body: "Pages mark themselves read as you go. Diagrams, videos and examples sit inside the text." },
   { title: "Answer the checks", body: "Short questions inside a lesson make sure the idea landed before you move on." },
-  { title: "Pass the module game", body: "Every module ends in one of the eight games, with questions at its routers, doors or devices." },
+  { title: "Pass the module game", body: `Every module ends in one of the ${gameCountWord()} games, with questions along the way as you play.` },
   { title: "Open the next module", body: "Passing unlocks what comes next and earns XP. Failing just means another go." },
 ];
 
@@ -115,16 +116,17 @@ export default function LandingPage() {
       <section id="arcade" className="mx-auto max-w-6xl scroll-mt-16 px-5 py-24">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <h2 className="font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight">Eight games, always open</h2>
+            <h2 className="font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight">{gameCountWord(true)} games, always open</h2>
             <p className="mt-3 max-w-xl text-[var(--color-muted)]">
               The same games that end each module also live in the arcade. Your first runs of each one every day earn
-              leaderboard points; after that, play for practice as much as you like.
+              leaderboard points; after that, play for practice as much as you like. Finish every module to unlock the
+              Net CLI final assessment and its certificate.
             </p>
           </div>
         </div>
 
         <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {ASSESSMENT_GAMES.map((g) => (
+          {PANEL_GAMES.map((g) => (
             <li key={g} className="overflow-hidden rounded-[14px] border border-[var(--color-line)] bg-[var(--color-surface)]">
               <GameArt game={g} className="aspect-[16/9]" />
               <div className="p-4">
