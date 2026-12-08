@@ -4,8 +4,9 @@ import { Pencil, Play, Plus, Settings2, Terminal, Users } from "lucide-react";
 import { db, gameSessions } from "@/db";
 import { requireRole } from "@/lib/guard";
 import { listAssessments } from "@/lib/game-assessments/admin";
-import { cliVariants, hasLevels, variantsOfLevel } from "@/lib/game-assessments/cli";
-import { CLI_LEVELS, CLI_LEVEL_KEYS } from "@/lib/cli-levels";
+import { cliVariants, hasLevels } from "@/lib/game-assessments/cli";
+import { CLI_LEVEL_KEYS, isCliLevel } from "@/lib/cli-levels";
+import NetCliManager from "./NetCliManager";
 import { GAMES } from "@/lib/game-assessments/games";
 import { FlashBanner } from "@/components/game-assessments/FlashBanner";
 import { Pill } from "@/components/ui";
@@ -16,7 +17,7 @@ import { Pill } from "@/components/ui";
 export default async function AdminAssessmentTaskPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string; error?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string; level?: string }>;
 }) {
   await requireRole("admin", "superadmin");
   const sp = await searchParams;
@@ -42,40 +43,59 @@ export default async function AdminAssessmentTaskPage({
   const scenarios = new Map<number, number>();
   for (const id of ids) scenarios.set(id, (await cliVariants(id)).length);
 
+  /* The levelled NET CLI game gets the per-level manager; any other Net CLI
+     task (one fixed list of objectives) is a card below it. */
+  const main = rows.find((r) => hasLevels(r.a)) ?? null;
+  const others = rows.filter((r) => r !== main);
+  const level = isCliLevel(sp.level) ? sp.level : CLI_LEVEL_KEYS[0];
+
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">Assessment task</h1>
-          <p className="mt-1.5 max-w-2xl text-[var(--color-muted)]">
-            The final assessment: Net CLI games students configure from the command line. They open once a student has completed
-            every module. In NET CLI students pick a topology (Inter-Switch Connectivity, Router-to-Switch Integration or Star), then
-            Easy, Medium or Hard; passing every level (and any other task published here) earns the printable certificate.
-          </p>
-        </div>
-        <Link href="/admin/game-assessments/new?kind=arcade&game=net-cli" className="btn btn-primary">
-          <Plus size={16} /> Add a level
-        </Link>
+      <div className="mb-6">
+        <h1 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">Assessment task</h1>
+        <p className="mt-1.5 max-w-3xl text-[var(--color-muted)]">
+          The final assessment. Students open it once they&apos;ve completed every module, pick a topology, then Easy, Medium or Hard,
+          and get one of that pair&apos;s sites at random. Passing every level earns the printable certificate.
+        </p>
       </div>
 
       <FlashBanner saved={sp.saved} error={sp.error} />
 
-      {rows.length === 0 ? (
+      {main ? (
+        <NetCliManager
+          a={main.a}
+          level={level}
+          players={Number(byId.get(main.a.id)?.players ?? 0)}
+          passers={Number(byId.get(main.a.id)?.passers ?? 0)}
+        />
+      ) : (
         <div className="nq-card flex flex-col items-center px-6 py-14 text-center">
           <Terminal size={26} className="text-[var(--color-muted)]" />
-          <p className="mt-3 font-semibold">No levels yet</p>
+          <p className="mt-3 font-semibold">NET CLI isn&apos;t set up yet</p>
           <p className="mt-1 text-sm text-[var(--color-muted)]">
-            Add one, or run <code>sql/net-cli-one-game.sql</code> for NET CLI with Easy, Medium and Hard inside it.
+            Run <code>sql/net-cli-one-game.sql</code> once to create NET CLI with its three topologies and levels.
           </p>
         </div>
-      ) : (
+      )}
+
+      {others.length > 0 && (
+        <section className="mt-12">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Other Net CLI tasks</h2>
+              <p className="text-sm text-[var(--color-muted)]">
+                Separate tasks with one fixed list of objectives. Published ones also count toward the certificate.
+              </p>
+            </div>
+            <Link href="/admin/game-assessments/new?kind=arcade&game=net-cli" className="btn btn-ghost">
+              <Plus size={16} /> Add a separate task
+            </Link>
+          </div>
         <ul className="grid gap-4 lg:grid-cols-3">
-          {rows.map(({ a, questionCount }) => {
+          {others.map(({ a, questionCount }) => {
             const s = byId.get(a.id);
             const live = a.status === "published";
             const scen = scenarios.get(a.id) ?? 0;
-            const levelled = hasLevels(a);
-            const perLevel = CLI_LEVEL_KEYS.map((k) => ({ k, n: variantsOfLevel(a, k).length })).filter((x) => x.n > 0);
             const base = `/admin/assessment-task/${a.id}`;
             return (
               <li key={a.id} className="nq-card flex flex-col p-5">
@@ -89,23 +109,10 @@ export default async function AdminAssessmentTaskPage({
                 {a.description && <p className="mt-1 text-sm text-[var(--color-muted)]">{a.description}</p>}
 
                 <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
-                  {levelled ? (
-                    <>
-                      {perLevel.map(({ k, n }) => (
-                        <div key={k} className="contents">
-                          <dt className="text-[var(--color-muted)]">{CLI_LEVELS[k].label}</dt>
-                          <dd className="text-right">{n} scenarios · {CLI_LEVELS[k].minutes} min · {CLI_LEVELS[k].points} pts</dd>
-                        </div>
-                      ))}
-                    </>
-                  ) : (
-                    <>
                       <dt className="text-[var(--color-muted)]">Objectives per run</dt><dd className="text-right">{questionCount}</dd>
                       <dt className="text-[var(--color-muted)]">Scenarios</dt><dd className="text-right">{scen > 0 ? `${scen} (random)` : "1 (fixed)"}</dd>
                       <dt className="text-[var(--color-muted)]">Time limit</dt><dd className="text-right">{a.timeLimitSeconds ? `${Math.round(a.timeLimitSeconds / 60)} min` : "None"}</dd>
                       <dt className="text-[var(--color-muted)]">Points for 100%</dt><dd className="text-right">{a.pointsPerRun}</dd>
-                    </>
-                  )}
                   <dt className="text-[var(--color-muted)]">Pass mark</dt><dd className="text-right">{a.passingScore}%</dd>
                   <dt className="text-[var(--color-muted)]">Students</dt>
                   <dd className="text-right">
@@ -128,12 +135,8 @@ export default async function AdminAssessmentTaskPage({
             );
           })}
         </ul>
+        </section>
       )}
-
-      <p className="mt-6 max-w-2xl text-sm text-[var(--color-muted)]">
-        Points: below the pass mark earns 0; at or above it, the student earns their score&apos;s percent of the level&apos;s points
-        (best run counts). Levels with scenarios pick one at random for each run; their objectives are labelled &ldquo;Scenario n&rdquo; in the editor.
-      </p>
     </>
   );
 }

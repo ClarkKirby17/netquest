@@ -207,7 +207,26 @@ export async function GameAssessmentEditorView({ params, searchParams }: EditorP
 
       {tab === "settings" && <SettingsForms a={a} settings={settings} />}
 
-      {tab === "questions" && terminal && <ObjectivesTab assessmentId={a.id} objectives={cliObjectives} />}
+      {tab === "questions" && terminal && scenarioList(a.cliScenarios).some(Boolean) && (
+        /* NET CLI with topologies and levels: sites are managed per level on the Assessment task page. */
+        <Card className="p-6">
+          <h2 className="font-semibold">Sites and tasks are managed per level</h2>
+          <p className="mt-1 max-w-2xl text-sm text-[var(--color-muted)]">
+            {a.title} has Easy, Medium and Hard, each with sites for every topology. Add, edit, duplicate or delete sites, and set each
+            level&apos;s time and points, on the Assessment task page.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {CLI_LEVEL_KEYS.map((l) => (
+              <Link key={l} href={`/admin/assessment-task?level=${l}`} className="btn btn-ghost">
+                Manage {CLI_LEVELS[l].label}
+              </Link>
+            ))}
+          </div>
+        </Card>
+      )}
+      {tab === "questions" && terminal && !scenarioList(a.cliScenarios).some(Boolean) && (
+        <ObjectivesTab assessmentId={a.id} objectives={cliObjectives} />
+      )}
 
       {tab === "questions" && !terminal && (
         <QuestionsTab

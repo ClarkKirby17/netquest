@@ -3,7 +3,7 @@ import { db, gameCliObjectives, gameSessions } from "@/db";
 import type { CliObjectiveKind, GameAssessment } from "@/db/schema";
 import { describeObjective, type PlayableObjective } from "@/lib/cli-types";
 import { cleanLog, objectivesMet, replay } from "@/lib/cli-sim";
-import { CLI_LEVELS, isCliLevel, isCliTopology, scenarioList, type CliLevel, type CliTopology } from "@/lib/cli-levels";
+import { isCliLevel, isCliTopology, levelConfig, scenarioList, type CliLevel, type CliTopology } from "@/lib/cli-levels";
 
 /* ══════════════════════════════════════════════════════════════
    NET CLI ARCADE GAMES (server side)
@@ -89,9 +89,9 @@ export function variantsOfLevel(a: Pick<GameAssessment, "cliScenarios">, level: 
 }
 
 /** The time limit of a run: its level's, or the game's own. */
-export function limitSecondsFor(a: Pick<GameAssessment, "cliScenarios" | "timeLimitSeconds">, variant: number | null) {
+export function limitSecondsFor(a: Pick<GameAssessment, "cliScenarios" | "timeLimitSeconds" | "cliLevels">, variant: number | null) {
   const level = levelOf(a, variant);
-  return level ? CLI_LEVELS[level].minutes * 60 : a.timeLimitSeconds;
+  return level ? levelConfig(a.cliLevels, level).minutes * 60 : a.timeLimitSeconds;
 }
 
 export type CliChoice = { variant?: number | null; level?: string | null; topology?: string | null };
@@ -127,7 +127,7 @@ export async function pickCliVariant(
 
 /** What a run shows: its objectives, briefing, and (for levelled games) level and topology. */
 export async function cliScenario(
-  a: Pick<GameAssessment, "id" | "instructions" | "cliBriefings" | "cliScenarios" | "timeLimitSeconds">,
+  a: Pick<GameAssessment, "id" | "instructions" | "cliBriefings" | "cliScenarios" | "timeLimitSeconds" | "cliLevels">,
   variant: number | null
 ) {
   const info = variant ? scenarioList(a.cliScenarios)[variant - 1] : null;

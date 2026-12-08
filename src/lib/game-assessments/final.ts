@@ -6,7 +6,7 @@ import { award, touchStreak } from "@/lib/gamification";
 import { getSettingInt } from "@/lib/settings";
 import { GAMES } from "./games";
 import { cliObjectiveCounts, cliObjectivesFor, levelOf, variantsOfLevel } from "./cli";
-import { CLI_LEVELS, CLI_LEVEL_KEYS, scenarioList, type CliLevel, type CliTopology } from "@/lib/cli-levels";
+import { CLI_LEVELS, CLI_LEVEL_KEYS, levelConfig, scenarioList, type CliLevel, type CliTopology } from "@/lib/cli-levels";
 import type { PlayableObjective } from "@/lib/cli-types";
 import { pointsForScore, pointsTopUp } from "./arcade-rules";
 
@@ -39,7 +39,7 @@ export type ScorePoints = { earned: number; total: number; max: number };
 /** Most points one game (or, for a levelled Net CLI game, one level) is worth. */
 export async function maxPointsFor(a: GameAssessment, variant: number | null = null) {
   const level = levelOf(a, variant);
-  if (level) return CLI_LEVELS[level].points;
+  if (level) return levelConfig(a.cliLevels, level).points;
   return isFinalTask(a) ? a.pointsPerRun : Math.max(0, await getSettingInt("module_points", 100));
 }
 
@@ -159,8 +159,8 @@ export async function finalTasksFor(userId: number) {
         return {
           key,
           label: CLI_LEVELS[key].label,
-          minutes: CLI_LEVELS[key].minutes,
-          maxPoints: CLI_LEVELS[key].points,
+          minutes: levelConfig(g.cliLevels, key).minutes,
+          maxPoints: levelConfig(g.cliLevels, key).points,
           blurb: CLI_LEVELS[key].blurb,
           runs: mine.length,
           bestPercent: mine.reduce((m, r) => Math.max(m, r.percent), 0),

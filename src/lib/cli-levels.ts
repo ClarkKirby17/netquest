@@ -54,3 +54,23 @@ export function scenarioList(raw: unknown): (CliScenarioInfo | null)[] {
       : null
   );
 }
+
+/* ─────────── per-level settings (time limit, points) ───────────
+   game_assessments.cli_levels: { easy: { minutes, points }, … }; anything
+   missing falls back to CLI_LEVELS. Admins edit these on the Assessment
+   task page. */
+
+export type LevelOverrides = Partial<Record<CliLevel, { minutes?: number; points?: number }>> | null | undefined;
+
+export function levelConfig(raw: unknown, level: CliLevel) {
+  const base = CLI_LEVELS[level];
+  const o = raw && typeof raw === "object" ? (raw as Record<string, { minutes?: unknown; points?: unknown }>)[level] : undefined;
+  const minutes = Number(o?.minutes);
+  const points = Number(o?.points);
+  return {
+    label: base.label,
+    blurb: base.blurb,
+    minutes: Number.isInteger(minutes) && minutes >= 1 && minutes <= 180 ? minutes : base.minutes,
+    points: Number.isInteger(points) && points >= 0 && points <= 1000 ? points : base.points,
+  };
+}
