@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CLI_LEVELS, CLI_LEVEL_KEYS, CLI_TOPOLOGIES, CLI_TOPOLOGY_KEYS, scenarioList } from "@/lib/cli-levels";
 import { adminHomeFor, adminHomeLabel } from "@/lib/game-assessments/admin-paths";
 import { notFound, redirect } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, Check, MapPin, Pencil, Trash2, X } from "lucide-react";
@@ -231,6 +232,7 @@ export async function GameAssessmentEditorView({ params, searchParams }: EditorP
           previewHref={`/games/${a.game}/${a.id}?preview=1`}
           realGame={info.playable}
           objectives={terminal ? cliObjectives.map((o) => o.label) : null}
+          cliPicks={terminal ? cliPreviewPicks(a) : null}
         />
       )}
     </>
@@ -460,9 +462,24 @@ function AnswerKey({ q }: { q: EditorQuestion }) {
 
 /* ─────────────────────────── preview tab ─────────────────────────── */
 
+/* NET CLI with topologies/levels: one preview link per topology × level. */
+function cliPreviewPicks(a: { id: number; game: string; cliScenarios: unknown }) {
+  const scen = scenarioList(a.cliScenarios);
+  if (!scen.some(Boolean)) return null;
+  const topos = [...CLI_TOPOLOGY_KEYS.filter((k) => scen.some((x) => x?.topology === k)), ...(scen.some((x) => x && !x.topology) ? [null] : [])];
+  return topos.map((t) => ({
+    label: t ? CLI_TOPOLOGIES[t].label : "Other scenarios",
+    levels: CLI_LEVEL_KEYS.filter((l) => scen.some((x) => x?.level === l && (x.topology ?? null) === t)).map((l) => ({
+      label: CLI_LEVELS[l].label,
+      href: `/games/${a.game}/${a.id}?preview=1&level=${l}${t ? `&topology=${t}` : ""}`,
+    })),
+  }));
+}
+
 function PreviewTab({
-  title, description, instructions, passingScore, maxAttempts, timeLimitSeconds, gameName, questions, previewHref, realGame, objectives,
+  title, description, instructions, passingScore, maxAttempts, timeLimitSeconds, gameName, questions, previewHref, realGame, objectives, cliPicks,
 }: {
+  cliPicks?: { label: string; levels: { label: string; href: string }[] }[] | null;
   objectives: string[] | null;
   previewHref: string;
   realGame: boolean;
@@ -492,7 +509,24 @@ function PreviewTab({
               {instructions}
             </div>
           )}
-          {(objectives ? objectives.length : questions.length) > 0 ? (
+          {cliPicks?.length ? (
+            <div className="mt-4 space-y-3">
+              <p className="text-sm font-semibold">Preview a topology and level</p>
+              {cliPicks.map((t) => (
+                <div key={t.label}>
+                  <p className="mb-1.5 text-xs text-[var(--color-muted)]">{t.label}</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {t.levels.map((l) => (
+                      <Link key={l.href} href={l.href} className="btn btn-ghost justify-center px-2 py-1.5 text-[.82rem]">
+                        {l.label}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <p className="text-xs text-[var(--color-muted)]">Each preview picks one of that pair&apos;s sites at random.</p>
+            </div>
+          ) : (objectives ? objectives.length : questions.length) > 0 ? (
             <Link href={previewHref} className="btn btn-primary mt-4 w-full justify-center">
               Play preview
             </Link>

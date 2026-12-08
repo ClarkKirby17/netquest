@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Award, Check, Clock, Lock, Play, Terminal, Trophy } from "lucide-react";
 import { requireRole } from "@/lib/guard";
 import { certificateFor, finalTasksFor, finalUnlocked, type FinalTask, type LevelStanding } from "@/lib/game-assessments/final";
-import { CLI_TOPOLOGIES, CLI_TOPOLOGY_KEYS, isCliLevel, isCliTopology, type CliTopology } from "@/lib/cli-levels";
+import { CLI_TOPOLOGIES, CLI_TOPOLOGY_KEYS, isCliTopology, type CliTopology } from "@/lib/cli-levels";
 import CliDiagram from "@/components/games/CliDiagram";
 import { Card, Empty, Pill, Progress } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 export default async function FinalAssessmentPage({
   searchParams,
 }: {
-  searchParams: Promise<{ level?: string; topology?: string }>;
+  searchParams: Promise<{ step?: string; topology?: string }>;
 }) {
   const me = await requireRole("student");
   const sp = await searchParams;
@@ -35,8 +35,8 @@ export default async function FinalAssessmentPage({
           task={main}
           unlocked={gate.unlocked}
           gate={gate}
+          step={sp.step === "topology" || sp.step === "level" ? sp.step : "intro"}
           topoKey={isCliTopology(sp.topology) ? sp.topology : null}
-          levelKey={isCliLevel(sp.level) ? sp.level : null}
           certEarned={Boolean(cert?.earned)}
         />
       ) : tasks.length === 0 ? (
@@ -65,180 +65,210 @@ export default async function FinalAssessmentPage({
   );
 }
 
-/* ───────────────────────────── the hero ───────────────────────────── */
+/* ───────────────────────────── the hero ─────────────────────────────
+   Three steps, driven by the URL so it works without JavaScript:
+     (none)                     a big NET CLI panel with "Start assessment"
+     ?step=topology             pick a topology
+     ?step=level&topology=…     pick Easy / Medium / Hard, then Start      */
 
 function Hero({
-  task, unlocked, gate, topoKey, levelKey, certEarned,
+  task, unlocked, gate, step, topoKey, certEarned,
 }: {
   task: FinalTask;
   unlocked: boolean;
   gate: { done: number; total: number };
+  step: "intro" | "topology" | "level";
   topoKey: string | null;
-  levelKey: string | null;
   certEarned: boolean;
 }) {
   const levels = task.levels!;
-  /* Topologies this game has (in the order of CLI_TOPOLOGIES); scenarios
-     without a topology fall into one "Topology" group. */
-  const all = levels.flatMap((l) => l.scenarios.map((s) => ({ ...s, level: l.key })));
+  const all = levels.flatMap((l) => l.scenarios);
   const topoKeys = [
     ...CLI_TOPOLOGY_KEYS.filter((k) => all.some((s) => s.topology === k)),
     ...(all.some((s) => !s.topology) ? [null] : []),
   ];
-  const topo = topoKeys.includes(topoKey as CliTopology) ? (topoKey as CliTopology) : topoKeys[0] ?? null;
-  const level = levels.find((l) => l.key === levelKey) ?? levels.find((l) => !l.passed) ?? levels[0];
-  const inTopo = (l: LevelStanding) => l.scenarios.filter((s) => s.topology === topo);
-  const preview = inTopo(level)[0] ?? level.scenarios[0];
+  const topo = topoKeys.includes(topoKey as CliTopology) ? (topoKey as CliTopology) : null;
   const passedCount = levels.filter((l) => l.passed).length;
-  const topoLabel = (k: CliTopology | null) => (k ? CLI_TOPOLOGIES[k].label : "Topology");
-  const startHref = (l: LevelStanding) => `${task.href}?level=${l.key}${topo ? `&topology=${topo}` : ""}`;
+  const topoLabel = (k: CliTopology | null) => (k ? CLI_TOPOLOGIES[k].label : "Other topologies");
+  const inTopo = (l: LevelStanding, k: CliTopology | null) => l.scenarios.filter((s) => s.topology === k);
+  /* Without a valid topology, the level step falls back to picking one. */
+  const shownStep = !unlocked ? "intro" : step === "level" && !topoKeys.includes(topo) ? "topology" : step;
 
   return (
     <>
-      <section className="relative -mx-1 overflow-hidden rounded-[22px] border border-[var(--color-line)] bg-[radial-gradient(120%_140%_at_85%_0%,rgba(0,201,255,.16),transparent_55%),radial-gradient(90%_120%_at_0%_100%,rgba(0,245,160,.12),transparent_60%),#07101b] px-6 py-10 sm:px-10 sm:py-14">
-        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[.07] [background-image:linear-gradient(var(--color-text)_1px,transparent_1px),linear-gradient(90deg,var(--color-text)_1px,transparent_1px)] [background-size:36px_36px]" />
-        <div className="relative grid items-center gap-10 lg:grid-cols-[1.05fr_1fr]">
-          <div>
-            <p className="font-[family-name:var(--font-mono-src)] text-xs tracking-[.3em] text-[var(--color-signal)]">FINAL ASSESSMENT</p>
-            <h1 className="mt-3 font-[family-name:var(--font-display-src)] text-5xl font-bold leading-[1.02] tracking-tight sm:text-6xl">
-              {task.title}
-            </h1>
-            <p className="mt-4 max-w-xl text-lg leading-relaxed text-[var(--color-muted)]">
-              Configure real network devices from the command line. Pick a topology, choose how hard, and build it before the clock runs out.
-            </p>
-
-            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
-              <span className="inline-flex items-center gap-2">
-                <Trophy size={16} className="text-[var(--color-signal)]" />
-                <strong>{task.points}</strong>
-                <span className="text-[var(--color-muted)]">/ {task.maxPoints} points</span>
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <Check size={16} className="text-[var(--color-signal)]" />
-                <strong>{passedCount}</strong>
-                <span className="text-[var(--color-muted)]">of {levels.length} levels passed</span>
-              </span>
-              <span className="text-[var(--color-muted)]">Pass at {task.passingScore}%</span>
-            </div>
-
-            {!unlocked && (
-              <div className="mt-7 max-w-md rounded-[14px] border border-[var(--color-line)] bg-[rgba(5,9,16,.6)] p-4">
-                <p className="flex items-center gap-2 font-semibold"><Lock size={16} /> Finish every module to open it</p>
-                <div className="mt-3">
-                  <Progress value={gate.total ? (gate.done / gate.total) * 100 : 0} label={`${gate.done} of ${gate.total} modules complete`} />
-                </div>
-              </div>
+      <section
+        className={cn(
+          "relative -mx-1 overflow-hidden rounded-[24px] border border-[var(--color-line)] bg-[radial-gradient(120%_140%_at_85%_0%,rgba(0,201,255,.18),transparent_55%),radial-gradient(90%_120%_at_0%_100%,rgba(0,245,160,.14),transparent_60%),#07101b] px-6 sm:px-12",
+          shownStep === "intro" ? "flex min-h-[70vh] flex-col justify-center py-16" : "py-8"
+        )}
+      >
+        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[.07] [background-image:linear-gradient(var(--color-text)_1px,transparent_1px),linear-gradient(90deg,var(--color-text)_1px,transparent_1px)] [background-size:40px_40px]" />
+        <div className="relative">
+          <p className="font-[family-name:var(--font-mono-src)] text-xs tracking-[.3em] text-[var(--color-signal)]">FINAL ASSESSMENT</p>
+          <h1
+            className={cn(
+              "mt-3 font-[family-name:var(--font-display-src)] font-bold leading-[.95] tracking-tight",
+              shownStep === "intro" ? "text-6xl sm:text-8xl" : "text-4xl sm:text-5xl"
             )}
-            {unlocked && certEarned && (
-              <Link href="/certificate" className="btn btn-primary mt-7">
-                <Award size={16} /> View your certificate
-              </Link>
-            )}
-            {unlocked && !certEarned && (
-              <p className="mt-7 text-sm text-[var(--color-muted)]">
-                Pass Easy, Medium and Hard (on any topology) to earn your printable certificate.
+          >
+            {task.title}
+          </h1>
+
+          {shownStep === "intro" && (
+            <>
+              <p className="mt-6 max-w-2xl text-lg leading-relaxed text-[var(--color-muted)] sm:text-xl">
+                Configure real network devices from the command line. You&apos;ll pick a topology and how hard you want it, then
+                build it in the terminal before the clock runs out.
               </p>
-            )}
-          </div>
-
-          <div className="rounded-[16px] border border-[var(--color-line)] bg-[rgba(5,9,16,.55)] p-3 shadow-[0_30px_80px_rgba(0,0,0,.45)]">
-            {preview && <CliDiagram objectives={preview.objectives} topology={preview.topology} className="block h-auto w-full rounded-[10px]" />}
-            <p className="px-1 pt-2.5 text-xs text-[var(--color-muted)]">
-              {topoLabel(topo)} · {level.label}. Each run gives you a different site with its own names and addresses.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 1. topology */}
-      <section className="mt-8" aria-labelledby="topo-h">
-        <h2 id="topo-h" className="mb-3 font-[family-name:var(--font-display-src)] text-xl font-bold">1. Pick a topology</h2>
-        <div className="grid gap-4 lg:grid-cols-3">
-          {topoKeys.map((k) => {
-            const sample = levels.flatMap((l) => l.scenarios).find((s) => s.topology === k);
-            const on = k === topo;
-            return (
-              <Link
-                key={k ?? "none"}
-                href={`/student/assessment?${k ? `topology=${k}&` : ""}level=${level.key}`}
-                scroll={false}
-                aria-current={on ? "true" : undefined}
-                className={cn(
-                  "nq-card block p-3 transition-colors",
-                  on ? "border-[var(--color-signal)] bg-[var(--color-signal-soft)]" : "hover:border-[var(--color-muted)]"
-                )}
-              >
-                <div className="overflow-hidden rounded-[10px] border border-[var(--color-line)]">
-                  {sample && <CliDiagram objectives={sample.objectives} topology={sample.topology} className="block h-auto w-full" />}
-                </div>
-                <div className="px-1 pt-3 pb-1">
-                  <h3 className="font-[family-name:var(--font-display-src)] text-lg font-bold">{topoLabel(k)}</h3>
-                  {k && (
-                    <>
-                      <p className="mt-1 text-sm text-[var(--color-muted)]">{CLI_TOPOLOGIES[k].blurb}</p>
-                      <p className="mt-1 text-xs text-[var(--color-muted)]">You configure {CLI_TOPOLOGIES[k].device}.</p>
-                    </>
-                  )}
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 2. level */}
-      <section className="mt-10" aria-labelledby="levels-h">
-        <h2 id="levels-h" className="font-[family-name:var(--font-display-src)] text-xl font-bold">2. Choose how hard</h2>
-        <p className="mb-4 mt-1 text-sm text-[var(--color-muted)]">{topoLabel(topo)}: each level picks one of its sites at random.</p>
-        <div className="grid gap-4 md:grid-cols-3">
-          {levels.map((l) => {
-            const sites = inTopo(l);
-            const on = l.key === level.key;
-            return (
-              <div
-                key={l.key}
-                className={cn("nq-card flex flex-col p-5", on && "border-[var(--color-signal)]")}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-[family-name:var(--font-display-src)] text-2xl font-bold">{l.label}</h3>
-                  {l.passed ? <Pill tone="signal"><Check size={11} />passed</Pill> : l.runs ? <Pill tone="warn">best {l.bestPercent}%</Pill> : null}
-                </div>
-                <p className="mt-1.5 text-sm text-[var(--color-muted)]">{l.blurb}</p>
-                <dl className="mt-4 grid grid-cols-3 gap-2 text-sm">
-                  <div>
-                    <dt className="text-xs text-[var(--color-muted)]">Time</dt>
-                    <dd className="font-semibold"><Clock size={12} className="mr-1 inline" />{l.minutes} min</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-[var(--color-muted)]">Tasks</dt>
-                    <dd className="font-semibold">{sites[0]?.objectives.length ?? "–"}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-[var(--color-muted)]">Points</dt>
-                    <dd className="font-semibold text-[var(--color-signal)]">{l.points} / {l.maxPoints}</dd>
-                  </div>
-                </dl>
-                <div className="mt-auto pt-5">
-                  {!unlocked ? (
-                    <span className="btn btn-ghost pointer-events-none w-full justify-center opacity-60"><Lock size={16} /> Locked</span>
-                  ) : sites.length ? (
-                    <Link href={startHref(l)} className={cn("btn w-full justify-center", on ? "btn-primary" : "btn-ghost")}>
-                      <Play size={16} /> Start {l.label}
-                    </Link>
-                  ) : (
-                    <span className="block text-center text-sm text-[var(--color-muted)]">Not available for this topology yet.</span>
-                  )}
-                </div>
+              <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3 text-sm sm:text-base">
+                <span className="inline-flex items-center gap-2">
+                  <Trophy size={18} className="text-[var(--color-signal)]" />
+                  <strong>{task.points}</strong>
+                  <span className="text-[var(--color-muted)]">/ {task.maxPoints} points</span>
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <Check size={18} className="text-[var(--color-signal)]" />
+                  <strong>{passedCount}</strong>
+                  <span className="text-[var(--color-muted)]">of {levels.length} levels passed</span>
+                </span>
+                <span className="text-[var(--color-muted)]">Pass at {task.passingScore}%</span>
               </div>
-            );
-          })}
+
+              <div className="mt-10 flex flex-wrap items-center gap-4">
+                {unlocked ? (
+                  <Link
+                    href="/student/assessment?step=topology"
+                    className="btn btn-primary px-9 py-4 text-lg shadow-[0_0_40px_rgba(0,245,160,.35)]"
+                  >
+                    <Play size={20} /> Start assessment
+                  </Link>
+                ) : (
+                  <span className="btn btn-ghost pointer-events-none px-9 py-4 text-lg opacity-70">
+                    <Lock size={20} /> Start assessment
+                  </span>
+                )}
+                {unlocked && certEarned && (
+                  <Link href="/certificate" className="btn btn-ghost px-6 py-4">
+                    <Award size={18} /> View your certificate
+                  </Link>
+                )}
+              </div>
+
+              {!unlocked ? (
+                <div className="mt-6 max-w-md">
+                  <p className="text-sm text-[var(--color-muted)]">Finish every module to open the final assessment.</p>
+                  <div className="mt-2">
+                    <Progress value={gate.total ? (gate.done / gate.total) * 100 : 0} label={`${gate.done} of ${gate.total} modules complete`} />
+                  </div>
+                </div>
+              ) : !certEarned ? (
+                <p className="mt-6 text-sm text-[var(--color-muted)]">Pass Easy, Medium and Hard (on any topology) to earn your printable certificate.</p>
+              ) : null}
+            </>
+          )}
+
+          {shownStep !== "intro" && (
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <Link href="/student/assessment" className="text-[var(--color-muted)] hover:text-[var(--color-text)]">← Back</Link>
+              <span className="text-[var(--color-muted)]">·</span>
+              <span className={shownStep === "topology" ? "font-semibold text-[var(--color-signal)]" : "text-[var(--color-muted)]"}>1. Topology</span>
+              <span className="text-[var(--color-muted)]">→</span>
+              <span className={shownStep === "level" ? "font-semibold text-[var(--color-signal)]" : "text-[var(--color-muted)]"}>2. Difficulty</span>
+            </div>
+          )}
         </div>
       </section>
 
-      <p className="mt-8 max-w-2xl text-sm text-[var(--color-muted)]">
-        Points: below the pass mark earns 0; at or above it you earn your score&apos;s percent of the level&apos;s points (80% of 100 = 80).
-        Each level counts your best run on any topology, so playing again only adds points if you beat it.
-      </p>
+      {/* step 1: topology */}
+      {shownStep === "topology" && (
+        <section className="mt-8" aria-labelledby="topo-h">
+          <h2 id="topo-h" className="mb-4 font-[family-name:var(--font-display-src)] text-2xl font-bold">Pick a topology</h2>
+          <div className="grid gap-5 lg:grid-cols-3">
+            {topoKeys.map((k) => {
+              const sample = all.find((s) => s.topology === k);
+              return (
+                <Link
+                  key={k ?? "none"}
+                  href={`/student/assessment?step=level${k ? `&topology=${k}` : ""}`}
+                  className="nq-card group block p-3 transition-colors hover:border-[var(--color-signal)]"
+                >
+                  <div className="overflow-hidden rounded-[10px] border border-[var(--color-line)]">
+                    {sample && <CliDiagram objectives={sample.objectives} topology={sample.topology} className="block h-auto w-full" />}
+                  </div>
+                  <div className="px-1 pt-3 pb-1">
+                    <h3 className="font-[family-name:var(--font-display-src)] text-lg font-bold group-hover:text-[var(--color-signal)]">{topoLabel(k)}</h3>
+                    {k && (
+                      <>
+                        <p className="mt-1 text-sm text-[var(--color-muted)]">{CLI_TOPOLOGIES[k].blurb}</p>
+                        <p className="mt-1 text-xs text-[var(--color-muted)]">You configure {CLI_TOPOLOGIES[k].device}.</p>
+                      </>
+                    )}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* step 2: difficulty */}
+      {shownStep === "level" && (
+        <section className="mt-8" aria-labelledby="levels-h">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="levels-h" className="font-[family-name:var(--font-display-src)] text-2xl font-bold">Choose how hard</h2>
+              <p className="mt-1 text-sm text-[var(--color-muted)]">
+                {topoLabel(topo)}: each level gives you one of its sites at random.{" "}
+                <Link href="/student/assessment?step=topology" className="text-[var(--color-signal)] hover:underline">Change topology</Link>
+              </p>
+            </div>
+          </div>
+          <div className="grid gap-5 md:grid-cols-3">
+            {levels.map((l) => {
+              const sites = inTopo(l, topo);
+              return (
+                <div key={l.key} className="nq-card flex flex-col p-6">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-[family-name:var(--font-display-src)] text-3xl font-bold">{l.label}</h3>
+                    {l.passed ? <Pill tone="signal"><Check size={11} />passed</Pill> : l.runs ? <Pill tone="warn">best {l.bestPercent}%</Pill> : null}
+                  </div>
+                  <p className="mt-2 text-sm text-[var(--color-muted)]">{l.blurb}</p>
+                  <dl className="mt-5 grid grid-cols-3 gap-2 text-sm">
+                    <div>
+                      <dt className="text-xs text-[var(--color-muted)]">Time</dt>
+                      <dd className="font-semibold"><Clock size={12} className="mr-1 inline" />{l.minutes} min</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[var(--color-muted)]">Tasks</dt>
+                      <dd className="font-semibold">{sites[0]?.objectives.length ?? "–"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[var(--color-muted)]">Points</dt>
+                      <dd className="font-semibold text-[var(--color-signal)]">{l.points} / {l.maxPoints}</dd>
+                    </div>
+                  </dl>
+                  <div className="mt-auto pt-6">
+                    {sites.length ? (
+                      <Link
+                        href={`${task.href}?level=${l.key}${topo ? `&topology=${topo}` : ""}`}
+                        className="btn btn-primary w-full justify-center py-3"
+                      >
+                        <Play size={16} /> Start {l.label}
+                      </Link>
+                    ) : (
+                      <span className="block text-center text-sm text-[var(--color-muted)]">Not available for this topology yet.</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-6 max-w-2xl text-sm text-[var(--color-muted)]">
+            Points: below the pass mark earns 0; at or above it you earn your score&apos;s percent of the level&apos;s points (80% of 100 = 80).
+            Each level counts your best run on any topology.
+          </p>
+        </section>
+      )}
     </>
   );
 }
