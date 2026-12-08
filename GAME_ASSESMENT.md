@@ -566,3 +566,7 @@ I won't share passwords, keys, or .env contents.
 - Server actions in `admin/assessment-task/actions.ts`: `saveScenario` (replaces the variant's objectives and its `cli_scenarios` entry in one transaction), `duplicateScenario` ("Copy of …" at a new variant), `deleteScenario` (removes objectives, leaves a `null` slot so variant numbers stay stable), `saveLevelSettings`; each writes an audit entry and revalidates the admin and student pages.
 - `limitSecondsFor` and `maxPointsFor` / `finalTasksFor` read per-level minutes and points from `cli_levels`. The game editor's questions tab for NET CLI now points to "Manage Easy / Medium / Hard" instead of the flat objectives list.
 - SQL: `sql/net-cli-levels.sql` (adds `cli_levels`, idempotent `if not exists` for the other NET CLI columns). Run it before deploying.
+
+### Fix: NET CLI kept reopening the same run
+- Cause: `startSession` returned any open session for the game, so a student who left a run and then picked another topology or level got the old scenario back until it expired.
+- Now (Net CLI only) the open run is resumed only if it matches the pick (`matchesChoice`: same site, or same level and topology). Otherwise an untouched run (no commands typed) is set aside as `interrupted`, not counted, keeping its attempt number; a run with commands typed is closed as `abandoned` and graded as it stands. Then a new run starts with the new pick.

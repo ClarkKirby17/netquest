@@ -8,6 +8,7 @@ import { modulesForStudent, refreshModuleCompletion } from "@/lib/learning";
 import { onGameAssessmentPassed } from "@/lib/gamification";
 import { GAMES, normalizeSettings, placeQuestions } from "./games";
 import { cliObjectiveCounts, cliScenario, gradeCli, limitSecondsFor, pickCliVariant, type CliChoice } from "./cli";
+import { isCliLevel, isCliTopology, scenarioList } from "@/lib/cli-levels";
 import { awardScorePoints, checkCertificateBadge, finalUnlocked, isFinalTask, type ScorePoints } from "./final";
 import { checkSpeedRecord } from "@/lib/speed";
 import { cleanLog } from "@/lib/cli-sim";
@@ -332,6 +333,17 @@ async function sessionPayload(s: GameSession, a: GameAssessment) {
 }
 export type SessionPayload = Awaited<ReturnType<typeof sessionPayload>>;
 
+/** Is an open Net CLI run the topology / level / site the student just picked? */
+function matchesChoice(a: GameAssessment, variant: number | null, cli: CliChoice) {
+  const wanted = Number(cli.variant);
+  if (Number.isInteger(wanted) && wanted > 0) return wanted === variant;
+  const info = variant ? scenarioList(a.cliScenarios)[variant - 1] : null;
+  if (!info) return !isCliLevel(cli.level) && !isCliTopology(cli.topology);
+  if (isCliLevel(cli.level) && info.level !== cli.level) return false;
+  if (isCliTopology(cli.topology) && info.topology !== cli.topology) return false;
+  return true;
+}
+
 /** Start (or resume) a session. */
 export async function startSession(actor: Actor, assessmentId: number, preview: boolean, cli: CliChoice = {}) {
   const { a } = await loadPlayContext(actor, assessmentId, preview);
@@ -341,8 +353,27 @@ export async function startSession(actor: Actor, assessmentId: number, preview: 
     return sessionPayload(s, a);
   }
 
-  const state = await studentState(actor.userId, a);
-  if (state.activeSession) return sessionPayload(state.activeSession, a);
+  let state = await studentState(actor.userId, a);
+  if (state.activeSession) {
+    const open = state.activeSession;
+    if (!isTerminal(a) || matchesChoice(a, open.cliVariant, cli)) return sessionPayload(open, a);
+    /* Net CLI: the student picked another topology or level while a run
+       was still open. An untouched run is set aside (no attempt used);
+       one with commands typed is graded as it stands. Then start fresh. */
+    if ((open.cliLog ?? []).length === 0) {
+      const ended = await db
+        .update(gameSessions)
+        .set({ status: "interrupted", countsAsAttempt: false, endedAt: new Date() })
+        .where(and(eq(gameSessions.id, open.id), eq(gameSessions.status, "active")))
+        .returning({ id: gameSessions.id });
+      if (ended.length) await resolveOpen(open.id, "restarted");
+      const fresh = await newSession(actor, a, { preview: false, attemptNumber: open.attemptNumber, restartOf: open.id, cli });
+      return sessionPayload(fresh, a);
+    }
+    await closeSession(open, a, "abandoned");
+    await resolveOpen(open.id, "abandoned");
+    state = await studentState(actor.userId, a);
+  }
   if (!state.canStart) {
     if (state.status === "failed") throw new GameError("exhausted", "You've used every attempt for this assessment.");
     if (state.retryAt) {
