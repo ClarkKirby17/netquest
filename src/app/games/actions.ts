@@ -44,15 +44,17 @@ export async function startGameSession(
   assessmentId: number,
   preview: boolean,
   /* Net CLI: the topology (scenario number) or level the student picked. */
-  cli?: { variant?: unknown; level?: unknown }
+  cli?: { variant?: unknown; level?: unknown; topology?: unknown }
 ) {
   const me = await actor();
   const variant = Number(cli?.variant);
   const level = typeof cli?.level === "string" ? cli.level.slice(0, 20) : null;
+  const topology = typeof cli?.topology === "string" ? cli.topology.slice(0, 30) : null;
   return run(async () =>
     startSession(me, Number(assessmentId), Boolean(preview), {
       variant: Number.isInteger(variant) && variant > 0 && variant < 10000 ? variant : null,
       level,
+      topology,
     })
   );
 }

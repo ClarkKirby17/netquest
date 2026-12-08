@@ -6,7 +6,7 @@ import {
 import type { AssessmentGame } from "@/db/schema";
 import { GAMES, normalizeSettings } from "./games";
 import { cliObjectiveCounts, cliObjectivesFor } from "./cli";
-import { CLI_LEVELS, scenarioList } from "@/lib/cli-levels";
+import { CLI_LEVELS, CLI_TOPOLOGIES, scenarioList } from "@/lib/cli-levels";
 import type { ChoicesInput } from "./validators";
 
 /* ══════════════════════════════════════════════════════════════
@@ -97,7 +97,11 @@ export async function assessmentForEditor(id: number) {
   const answered = new Set(await answeredQuestionIds(qIds));
   const realSessions = await realSessionCount(id);
   const scen = scenarioList(row.a.cliScenarios);
-  const names = new Map(scen.flatMap((x, i) => (x ? [[i + 1, `${CLI_LEVELS[x.level].label} · ${x.title}`] as [number, string]] : [])));
+  const names = new Map(
+    scen.flatMap((x, i) =>
+      x ? [[i + 1, [x.topology ? CLI_TOPOLOGIES[x.topology].label : null, CLI_LEVELS[x.level].label, x.title].filter(Boolean).join(" · ")] as [number, string]] : []
+    )
+  );
   const cliObjectives = GAMES[row.a.game].terminal ? await cliObjectivesFor(id, "all", names) : [];
   const starterObjectives = cliObjectives.length
     ? new Set(

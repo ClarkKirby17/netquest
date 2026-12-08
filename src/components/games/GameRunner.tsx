@@ -60,9 +60,9 @@ export default function GameRunner({
   cliChoice,
 }: {
   /* Net CLI final assessment: the level / topology the student picked. */
-  cliChoice?: { variant: number | null; level: string | null };
+  cliChoice?: { variant: number | null; level: string | null; topology?: string | null };
   /* Net CLI: a terminal with objectives replaces the Phaser world. */
-  terminal?: { objectives: PlayableObjective[]; briefing: string } | null;
+  terminal?: { objectives: PlayableObjective[]; briefing: string; topology?: string | null } | null;
   game: AssessmentGame;
   assessmentId: number;
   preview: boolean;
@@ -155,7 +155,7 @@ export default function GameRunner({
   const cliLog = useRef<string[]>([]);
   const [cliStart, setCliStart] = useState<string[]>([]);
   /* Net CLI: the run's own scenario from the server (random per run). */
-  const [cliRun, setCliRun] = useState<{ objectives: PlayableObjective[]; briefing: string } | null>(null);
+  const [cliRun, setCliRun] = useState<{ objectives: PlayableObjective[]; briefing: string; topology?: string | null } | null>(null);
   const term = terminal ? (cliRun ?? terminal) : null;
   const [cliMet, setCliMet] = useState(0);
   const cliSaveTimer = useRef<number | null>(null);
@@ -281,7 +281,7 @@ export default function GameRunner({
 
       if (remount) {
         setCliStart(s.cliLog ?? []);
-        if (s.cli) setCliRun({ objectives: s.cli.objectives, briefing: s.cli.briefing });
+        if (s.cli) setCliRun({ objectives: s.cli.objectives, briefing: s.cli.briefing, topology: s.cli.topology });
         bootSlots.current = s.slots;
         setBoot((b) => ({ ...b, slots: s.slots, done: s.done }));
         setGameKey((k) => k + 1);
@@ -694,6 +694,7 @@ export default function GameRunner({
           key={gameKey}
           objectives={term!.objectives}
           briefing={term!.briefing}
+          topology={term!.topology}
           initialLog={cliStart}
           disabled={phase !== "playing" || paused || pauseMenu}
           onLog={(log) => {

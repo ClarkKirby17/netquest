@@ -49,8 +49,8 @@ export default async function AdminAssessmentTaskPage({
           <h1 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">Assessment task</h1>
           <p className="mt-1.5 max-w-2xl text-[var(--color-muted)]">
             The final assessment: Net CLI games students configure from the command line. They open once a student has completed
-            every module. In NET CLI students pick Easy, Medium or Hard and then a topology; passing every level (and any other task
-            published here) earns the printable certificate.
+            every module. In NET CLI students pick a topology (Inter-Switch Connectivity, Router-to-Switch Integration or Star), then
+            Easy, Medium or Hard; passing every level (and any other task published here) earns the printable certificate.
           </p>
         </div>
         <Link href="/admin/game-assessments/new?kind=arcade&game=net-cli" className="btn btn-primary">
@@ -94,7 +94,7 @@ export default async function AdminAssessmentTaskPage({
                       {perLevel.map(({ k, n }) => (
                         <div key={k} className="contents">
                           <dt className="text-[var(--color-muted)]">{CLI_LEVELS[k].label}</dt>
-                          <dd className="text-right">{n} topologies · {CLI_LEVELS[k].minutes} min · {CLI_LEVELS[k].points} pts</dd>
+                          <dd className="text-right">{n} scenarios · {CLI_LEVELS[k].minutes} min · {CLI_LEVELS[k].points} pts</dd>
                         </div>
                       ))}
                     </>

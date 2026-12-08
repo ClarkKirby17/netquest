@@ -3,7 +3,7 @@ import { db, gameCliObjectives, gameSessions } from "@/db";
 import type { CliObjectiveKind, GameAssessment } from "@/db/schema";
 import { describeObjective, type PlayableObjective } from "@/lib/cli-types";
 import { cleanLog, objectivesMet, replay } from "@/lib/cli-sim";
-import { CLI_LEVELS, isCliLevel, scenarioList, type CliLevel } from "@/lib/cli-levels";
+import { CLI_LEVELS, isCliLevel, isCliTopology, scenarioList, type CliLevel, type CliTopology } from "@/lib/cli-levels";
 
 /* ══════════════════════════════════════════════════════════════
    NET CLI ARCADE GAMES (server side)
@@ -81,9 +81,11 @@ export function levelOf(a: Pick<GameAssessment, "cliScenarios">, variant: number
 /** Does this game let students pick a level and topology? */
 export const hasLevels = (a: Pick<GameAssessment, "cliScenarios">) => scenarioList(a.cliScenarios).some(Boolean);
 
-/** The scenario numbers of one level. */
-export function variantsOfLevel(a: Pick<GameAssessment, "cliScenarios">, level: CliLevel) {
-  return scenarioList(a.cliScenarios).flatMap((s, i) => (s?.level === level ? [i + 1] : []));
+/** The scenario numbers of one level (optionally of one topology). */
+export function variantsOfLevel(a: Pick<GameAssessment, "cliScenarios">, level: CliLevel, topology?: CliTopology | null) {
+  return scenarioList(a.cliScenarios).flatMap((s, i) =>
+    s?.level === level && (!topology || s.topology === topology) ? [i + 1] : []
+  );
 }
 
 /** The time limit of a run: its level's, or the game's own. */
@@ -92,7 +94,7 @@ export function limitSecondsFor(a: Pick<GameAssessment, "cliScenarios" | "timeLi
   return level ? CLI_LEVELS[level].minutes * 60 : a.timeLimitSeconds;
 }
 
-export type CliChoice = { variant?: number | null; level?: string | null };
+export type CliChoice = { variant?: number | null; level?: string | null; topology?: string | null };
 
 /**
  * The scenario for a new run. A topology the student picked is used as
@@ -109,7 +111,8 @@ export async function pickCliVariant(
   if (variants.length === 0) return null;
   if (choice.variant && variants.includes(choice.variant)) return choice.variant;
   if (a && isCliLevel(choice.level)) {
-    const inLevel = variantsOfLevel(a, choice.level).filter((v) => variants.includes(v));
+    const topo = isCliTopology(choice.topology) ? choice.topology : null;
+    const inLevel = variantsOfLevel(a, choice.level, topo).filter((v) => variants.includes(v));
     if (inLevel.length) variants = inLevel;
   }
   const [last] = await db
@@ -133,6 +136,7 @@ export async function cliScenario(
     objectives: await cliObjectivesFor(a.id, variant),
     briefing: info?.briefing || (variant && a.cliBriefings?.[variant - 1]) || a.instructions,
     level: info?.level ?? null,
+    topology: info?.topology ?? null,
     title: info?.title ?? null,
     timeLimitSeconds: limitSecondsFor(a, variant),
   };

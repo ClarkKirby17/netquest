@@ -6,7 +6,7 @@ import { award, touchStreak } from "@/lib/gamification";
 import { getSettingInt } from "@/lib/settings";
 import { GAMES } from "./games";
 import { cliObjectiveCounts, cliObjectivesFor, levelOf, variantsOfLevel } from "./cli";
-import { CLI_LEVELS, CLI_LEVEL_KEYS, scenarioList, type CliLevel } from "@/lib/cli-levels";
+import { CLI_LEVELS, CLI_LEVEL_KEYS, scenarioList, type CliLevel, type CliTopology } from "@/lib/cli-levels";
 import type { PlayableObjective } from "@/lib/cli-types";
 import { pointsForScore, pointsTopUp } from "./arcade-rules";
 
@@ -111,7 +111,7 @@ export type LevelStanding = {
   points: number;
   firstPassAt: Date | null;
   /* Every topology of this level, with its objectives (for the diagram). */
-  scenarios: { variant: number; title: string; objectives: PlayableObjective[] }[];
+  scenarios: { variant: number; title: string; topology: CliTopology | null; objectives: PlayableObjective[] }[];
 };
 
 /** The final assessment tasks with this student's standing, for the Assessment task page. */
@@ -170,6 +170,7 @@ export async function finalTasksFor(userId: number) {
           scenarios: vs.map((v) => ({
             variant: v,
             title: scen[v - 1]?.title ?? `Scenario ${v}`,
+            topology: scen[v - 1]?.topology ?? null,
             objectives: all.filter((o) => [0, v].includes(variantOf.get(o.id) ?? -1)),
           })),
         };

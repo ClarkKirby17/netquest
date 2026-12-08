@@ -432,7 +432,7 @@ export const gameAssessments = pgTable(
     cliBriefings: jsonb("cli_briefings").$type<string[]>(),
     /* Net CLI with levels: per scenario (index 0 = scenario 1) its level,
        topology name and briefing. The student picks level + topology. */
-    cliScenarios: jsonb("cli_scenarios").$type<{ level: string; title: string; briefing: string }[]>(),
+    cliScenarios: jsonb("cli_scenarios").$type<{ level: string; title: string; briefing: string; topology?: string }[]>(),
     /* Built in: the one arcade game per game type every student sees
        from the start (lib/game-assessments/starter.ts). Can't be deleted. */
     isBuiltin: boolean("is_builtin").notNull().default(false),

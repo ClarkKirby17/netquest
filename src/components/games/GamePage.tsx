@@ -8,7 +8,7 @@ import { GAMES, normalizeSettings, placeQuestions } from "@/lib/game-assessments
 import { GameError, loadPlayContext, studentState } from "@/lib/game-assessments/engine";
 import { dailyScoringRuns, scoringRunsToday } from "@/lib/game-assessments/arcade";
 import { cliScenario, cliVariants, hasLevels, levelOf, variantsOfLevel } from "@/lib/game-assessments/cli";
-import { CLI_LEVELS, isCliLevel } from "@/lib/cli-levels";
+import { CLI_LEVELS, CLI_TOPOLOGIES, isCliLevel, isCliTopology } from "@/lib/cli-levels";
 import { isFinalTask, maxPointsFor } from "@/lib/game-assessments/final";
 import { adminHomeFor } from "@/lib/game-assessments/admin-paths";
 import GameRunner from "./GameRunner";
@@ -17,7 +17,7 @@ type Props = {
   game: AssessmentGame;
   params: Promise<{ assessmentId: string }>;
   /* Net CLI final assessment: the topology (scenario number) or level picked on the Assessment task page. */
-  searchParams: Promise<{ preview?: string; autostart?: string; scenario?: string; level?: string }>;
+  searchParams: Promise<{ preview?: string; autostart?: string; scenario?: string; level?: string; topology?: string }>;
 };
 
 /* Shared by the five /games/<game>/[assessmentId] routes. Checks access
@@ -41,6 +41,7 @@ export default async function GamePage({ game, params, searchParams }: Props) {
   if (sp.autostart === "1") qs.set("autostart", "1");
   if (sp.scenario) qs.set("scenario", sp.scenario);
   if (sp.level) qs.set("level", sp.level);
+  if (sp.topology) qs.set("topology", sp.topology);
   /* Each game has its own route; send a mismatched URL to the right one. */
   if (a.game !== game) redirect(`/games/${a.game}/${a.id}${qs.toString() ? `?${qs.toString()}` : ""}`);
 
@@ -98,9 +99,14 @@ export default async function GamePage({ game, params, searchParams }: Props) {
     const levelled = hasLevels(a);
     const pickedVariant = Number(sp.scenario);
     const variant = variants.includes(pickedVariant) ? pickedVariant : null;
-    const level = variant ? levelOf(a, variant) : isCliLevel(sp.level) && variantsOfLevel(a, sp.level).length ? sp.level : null;
+    const topology = isCliTopology(sp.topology) ? sp.topology : null;
+    const level = variant
+      ? levelOf(a, variant)
+      : isCliLevel(sp.level) && variantsOfLevel(a, sp.level, topology).length
+        ? sp.level
+        : null;
     if (levelled && !variant && !level && !preview) redirect("/student/assessment");
-    const shown = variant ?? (level ? variantsOfLevel(a, level)[0] : variants[0] ?? null);
+    const shown = variant ?? (level ? variantsOfLevel(a, level, topology)[0] : variants[0] ?? null);
     const scen = await cliScenario(a, shown);
     const { objectives } = scen;
     if (objectives.length === 0) return <Blocked message="This game has no objectives yet." href={exitHref} />;
@@ -117,15 +123,16 @@ export default async function GamePage({ game, params, searchParams }: Props) {
         endsWhen="all-answered"
         requiredCount={objectives.length}
         exitHref={exitHref}
-        terminal={{ objectives, briefing: variant ? scen.briefing : a.instructions }}
-        cliChoice={levelled ? { variant, level } : undefined}
+        terminal={{ objectives, briefing: variant ? scen.briefing : a.instructions, topology: scen.topology }}
+        cliChoice={levelled ? { variant, level, topology } : undefined}
         info={{
           title: levelLabel ? `${a.title} · ${levelLabel}` : a.title,
           gameName: GAMES[a.game].name,
           description: levelled
-            ? variant
-              ? `Topology: ${scen.title}`
-              : "A random topology from this level."
+            ? [
+                scen.topology ? CLI_TOPOLOGIES[scen.topology].label : null,
+                variant ? scen.title : topology ? "a random site" : "a random topology from this level",
+              ].filter(Boolean).join(" · ")
             : a.description,
           instructions: variant ? scen.briefing : a.instructions,
           passingScore: a.passingScore,

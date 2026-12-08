@@ -43,6 +43,7 @@ function rebuild(log: readonly string[]) {
 export default function CliTerminal({
   objectives,
   briefing,
+  topology,
   initialLog,
   disabled,
   onLog,
@@ -52,6 +53,8 @@ export default function CliTerminal({
 }: {
   objectives: PlayableObjective[];
   briefing: string;
+  /* Net CLI final assessment: which topology layout the diagram uses. */
+  topology?: string | null;
   initialLog: string[];
   /* Paused, a question-free freeze, or finishing: no typing. */
   disabled: boolean;
@@ -180,7 +183,7 @@ export default function CliTerminal({
             aria-label="Enlarge the topology diagram"
             title="Click to enlarge"
           >
-            <CliDiagram objectives={objectives} className="block h-auto w-full" />
+            <CliDiagram objectives={objectives} topology={topology} className="block h-auto w-full" />
           </button>
           <h2 className="font-[family-name:var(--font-display-src)] text-base font-bold">Objectives</h2>
           {briefing && <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[var(--color-muted)]">{briefing}</p>}
@@ -217,7 +220,7 @@ export default function CliTerminal({
             className="absolute inset-0 z-40 grid cursor-zoom-out place-items-center bg-[rgba(3,6,12,.92)] p-6"
             aria-label="Close the diagram"
           >
-            <CliDiagram objectives={objectives} className="h-auto max-h-full w-full max-w-5xl" />
+            <CliDiagram objectives={objectives} topology={topology} className="h-auto max-h-full w-full max-w-5xl" />
           </button>
         )}
       </div>
