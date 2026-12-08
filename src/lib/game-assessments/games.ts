@@ -117,7 +117,7 @@ const LEGACY_PACING: Record<string, number> = { relaxed: 90, normal: 60, intense
 
 const DIFFICULTY = {
   key: "difficulty",
-  label: "Difficulty",
+  label: "Default difficulty",
   kind: "select",
   options: [
     { value: "easy", label: "Easy" },
@@ -125,7 +125,7 @@ const DIFFICULTY = {
     { value: "hard", label: "Hard" },
   ],
   default: "easy",
-  help: "Affects the world (obstacles, speed), never the pass mark.",
+  help: "Players choose Easy, Medium or Hard on the start screen; this is the one picked to begin with. Affects the world (obstacles, speed), never the pass mark.",
 } as const satisfies SettingField;
 
 function numbered(prefix: string, label: string, n: number) {
@@ -253,7 +253,7 @@ export const GAMES: Record<AssessmentGame, GameInfo> = {
       { key: "waves", label: "Waves", kind: "number", min: 1, max: 10, default: 3 },
       {
         key: "difficulty",
-        label: "Difficulty",
+        label: "Default difficulty",
         kind: "select",
         options: [
           { value: "easy", label: "Easy" },
@@ -261,7 +261,7 @@ export const GAMES: Record<AssessmentGame, GameInfo> = {
           { value: "hard", label: "Hard" },
         ],
         default: "normal",
-        help: "More harmless traffic to tell apart, faster arrivals; on Hard threats can switch lanes. Never changes the pass mark.",
+        help: "Players choose on the start screen; this is the one picked to begin with. More harmless traffic to tell apart, faster arrivals; on Hard threats can switch lanes. Never changes the pass mark.",
       },
       {
         key: "threatSpeed",

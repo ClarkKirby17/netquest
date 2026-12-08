@@ -7,7 +7,7 @@ import type { GameAssessment, GameSession, Role } from "@/db/schema";
 import { modulesForStudent, refreshModuleCompletion } from "@/lib/learning";
 import { onGameAssessmentPassed } from "@/lib/gamification";
 import { GAMES, normalizeSettings, placeQuestions } from "./games";
-import { cliObjectiveCounts, cliScenario, gradeCli, pickCliVariant } from "./cli";
+import { cliObjectiveCounts, cliScenario, gradeCli, limitSecondsFor, pickCliVariant, type CliChoice } from "./cli";
 import { awardScorePoints, checkCertificateBadge, finalUnlocked, isFinalTask, type ScorePoints } from "./final";
 import { checkSpeedRecord } from "@/lib/speed";
 import { cleanLog } from "@/lib/cli-sim";
@@ -114,15 +114,19 @@ function timeUsedMs(s: GameSession, now = Date.now()) {
   return now - s.startedAt.getTime() - s.pausedMs - pausedNow;
 }
 
+/* Net CLI levels have their own time limit; everything else uses the game's. */
+const limitOf = (s: GameSession, a: GameAssessment) => limitSecondsFor(a, s.cliVariant);
+
 function overTime(s: GameSession, a: GameAssessment, now = Date.now()) {
-  return Boolean(a.timeLimitSeconds) && timeUsedMs(s, now) > a.timeLimitSeconds! * 1000 + GRACE_MS;
+  const limit = limitOf(s, a);
+  return Boolean(limit) && timeUsedMs(s, now) > limit! * 1000 + GRACE_MS;
 }
 
 function timingOf(s: GameSession, a: GameAssessment) {
   return {
     serverNow: Date.now(),
     timeUsedMs: timeUsedMs(s),
-    timeLimitSeconds: a.timeLimitSeconds,
+    timeLimitSeconds: limitOf(s, a),
     paused: Boolean(s.pausedAt),
   };
 }
@@ -222,12 +226,17 @@ export type ModuleGame = NonNullable<Awaited<ReturnType<typeof moduleGameFor>>>;
 
 const isTerminal = (a: GameAssessment) => Boolean(GAMES[a.game].terminal);
 
-async function newSession(actor: Actor, a: GameAssessment, opts: { preview: boolean; attemptNumber: number; restartOf?: string }) {
+async function newSession(
+  actor: Actor,
+  a: GameAssessment,
+  opts: { preview: boolean; attemptNumber: number; restartOf?: string; cli?: CliChoice }
+) {
   let placement: { questionId: number }[] = [];
   let cliVariant: number | null = null;
   if (isTerminal(a)) {
-    /* Net CLI: objectives, no questions. Each run gets a random scenario. */
-    cliVariant = await pickCliVariant(a.id, actor.userId);
+    /* Net CLI: objectives, no questions. The student's chosen topology,
+       or a random one (within their chosen level, if any). */
+    cliVariant = await pickCliVariant(a.id, actor.userId, opts.cli ?? {}, a);
     if ((await cliScenario(a, cliVariant)).objectives.length === 0) throw new GameError("empty", "This game has no objectives yet.");
   } else {
     const questions = await activeQuestions(a.id);
@@ -236,7 +245,8 @@ async function newSession(actor: Actor, a: GameAssessment, opts: { preview: bool
   }
 
   const now = Date.now();
-  const ttl = a.timeLimitSeconds ? a.timeLimitSeconds * 1000 + LIMIT_EXTRA_MS : NO_LIMIT_TTL_MS;
+  const limit = limitSecondsFor(a, cliVariant);
+  const ttl = limit ? limit * 1000 + LIMIT_EXTRA_MS : NO_LIMIT_TTL_MS;
 
   try {
     const [s] = await db
@@ -323,11 +333,11 @@ async function sessionPayload(s: GameSession, a: GameAssessment) {
 export type SessionPayload = Awaited<ReturnType<typeof sessionPayload>>;
 
 /** Start (or resume) a session. */
-export async function startSession(actor: Actor, assessmentId: number, preview: boolean) {
+export async function startSession(actor: Actor, assessmentId: number, preview: boolean, cli: CliChoice = {}) {
   const { a } = await loadPlayContext(actor, assessmentId, preview);
 
   if (preview) {
-    const s = await newSession(actor, a, { preview: true, attemptNumber: 1 });
+    const s = await newSession(actor, a, { preview: true, attemptNumber: 1, cli });
     return sessionPayload(s, a);
   }
 
@@ -341,7 +351,7 @@ export async function startSession(actor: Actor, assessmentId: number, preview: 
     throw new GameError("unavailable", "This assessment can't be started right now.");
   }
 
-  const s = await newSession(actor, a, { preview: false, attemptNumber: state.attemptsUsed + 1 });
+  const s = await newSession(actor, a, { preview: false, attemptNumber: state.attemptsUsed + 1, cli });
   return sessionPayload(s, a);
 }
 
@@ -613,6 +623,7 @@ export async function restartSession(actor: Actor, sessionId: string) {
       preview: s.isPreview,
       attemptNumber: s.attemptNumber,
       restartOf: s.id,
+      cli: { variant: s.cliVariant }, // Net CLI: a restart keeps the same topology
     });
     return {
       restarted: true as const,
@@ -628,7 +639,7 @@ export async function restartSession(actor: Actor, sessionId: string) {
   if (!state.canStart) {
     return { restarted: false as const, freeRestart: false, result, reason: state.status === "failed" ? "No attempts left." : "Please wait before trying again." };
   }
-  const fresh = await newSession(actor, a, { preview: false, attemptNumber: state.attemptsUsed + 1 });
+  const fresh = await newSession(actor, a, { preview: false, attemptNumber: state.attemptsUsed + 1, cli: { variant: s.cliVariant } });
   return { restarted: true as const, freeRestart: false, restartsLeft: 0, session: await sessionPayload(fresh, a) };
 }
 
@@ -743,7 +754,7 @@ async function closeSession(
           questionCount: questions.length,
           answers,
           timeUsedMs: closed.endedAt ? timeUsedMs(closed, closed.endedAt.getTime()) : 0,
-          timeLimitSeconds: a.timeLimitSeconds,
+          timeLimitSeconds: limitOf(closed, a),
         });
         await onGameAssessmentPassed(closed.userId, closed.percent, closed.attemptNumber, xp.total);
       }

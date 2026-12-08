@@ -4,7 +4,8 @@ import { Pencil, Play, Plus, Settings2, Terminal, Users } from "lucide-react";
 import { db, gameSessions } from "@/db";
 import { requireRole } from "@/lib/guard";
 import { listAssessments } from "@/lib/game-assessments/admin";
-import { cliVariants } from "@/lib/game-assessments/cli";
+import { cliVariants, hasLevels, variantsOfLevel } from "@/lib/game-assessments/cli";
+import { CLI_LEVELS, CLI_LEVEL_KEYS } from "@/lib/cli-levels";
 import { GAMES } from "@/lib/game-assessments/games";
 import { FlashBanner } from "@/components/game-assessments/FlashBanner";
 import { Pill } from "@/components/ui";
@@ -47,8 +48,9 @@ export default async function AdminAssessmentTaskPage({
         <div>
           <h1 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">Assessment task</h1>
           <p className="mt-1.5 max-w-2xl text-[var(--color-muted)]">
-            The final assessment: Net CLI levels students configure from the command line. They open once a student has completed
-            every module, and passing every published level earns the printable certificate.
+            The final assessment: Net CLI games students configure from the command line. They open once a student has completed
+            every module. In NET CLI students pick Easy, Medium or Hard and then a topology; passing every level (and any other task
+            published here) earns the printable certificate.
           </p>
         </div>
         <Link href="/admin/game-assessments/new?kind=arcade&game=net-cli" className="btn btn-primary">
@@ -63,7 +65,7 @@ export default async function AdminAssessmentTaskPage({
           <Terminal size={26} className="text-[var(--color-muted)]" />
           <p className="mt-3 font-semibold">No levels yet</p>
           <p className="mt-1 text-sm text-[var(--color-muted)]">
-            Add one, or run <code>sql/arcade-net-cli-only.sql</code> and <code>sql/net-cli-scenarios.sql</code> for Easy, Medium and Hard.
+            Add one, or run <code>sql/net-cli-one-game.sql</code> for NET CLI with Easy, Medium and Hard inside it.
           </p>
         </div>
       ) : (
@@ -72,6 +74,8 @@ export default async function AdminAssessmentTaskPage({
             const s = byId.get(a.id);
             const live = a.status === "published";
             const scen = scenarios.get(a.id) ?? 0;
+            const levelled = hasLevels(a);
+            const perLevel = CLI_LEVEL_KEYS.map((k) => ({ k, n: variantsOfLevel(a, k).length })).filter((x) => x.n > 0);
             const base = `/admin/assessment-task/${a.id}`;
             return (
               <li key={a.id} className="nq-card flex flex-col p-5">
@@ -85,11 +89,24 @@ export default async function AdminAssessmentTaskPage({
                 {a.description && <p className="mt-1 text-sm text-[var(--color-muted)]">{a.description}</p>}
 
                 <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
-                  <dt className="text-[var(--color-muted)]">Objectives per run</dt><dd className="text-right">{questionCount}</dd>
-                  <dt className="text-[var(--color-muted)]">Scenarios</dt><dd className="text-right">{scen > 0 ? `${scen} (random)` : "1 (fixed)"}</dd>
-                  <dt className="text-[var(--color-muted)]">Time limit</dt><dd className="text-right">{a.timeLimitSeconds ? `${Math.round(a.timeLimitSeconds / 60)} min` : "None"}</dd>
+                  {levelled ? (
+                    <>
+                      {perLevel.map(({ k, n }) => (
+                        <div key={k} className="contents">
+                          <dt className="text-[var(--color-muted)]">{CLI_LEVELS[k].label}</dt>
+                          <dd className="text-right">{n} topologies · {CLI_LEVELS[k].minutes} min · {CLI_LEVELS[k].points} pts</dd>
+                        </div>
+                      ))}
+                    </>
+                  ) : (
+                    <>
+                      <dt className="text-[var(--color-muted)]">Objectives per run</dt><dd className="text-right">{questionCount}</dd>
+                      <dt className="text-[var(--color-muted)]">Scenarios</dt><dd className="text-right">{scen > 0 ? `${scen} (random)` : "1 (fixed)"}</dd>
+                      <dt className="text-[var(--color-muted)]">Time limit</dt><dd className="text-right">{a.timeLimitSeconds ? `${Math.round(a.timeLimitSeconds / 60)} min` : "None"}</dd>
+                      <dt className="text-[var(--color-muted)]">Points for 100%</dt><dd className="text-right">{a.pointsPerRun}</dd>
+                    </>
+                  )}
                   <dt className="text-[var(--color-muted)]">Pass mark</dt><dd className="text-right">{a.passingScore}%</dd>
-                  <dt className="text-[var(--color-muted)]">Points for 100%</dt><dd className="text-right">{a.pointsPerRun}</dd>
                   <dt className="text-[var(--color-muted)]">Students</dt>
                   <dd className="text-right">
                     <span className="inline-flex items-center gap-1"><Users size={12} /> {Number(s?.players ?? 0)}</span> · {Number(s?.passers ?? 0)} passed

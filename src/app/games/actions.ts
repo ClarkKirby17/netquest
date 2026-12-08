@@ -40,9 +40,21 @@ function sid(sessionId: unknown): string {
 
 const KINDS: InterruptionKind[] = ["fullscreen_exit", "visibility_hidden", "window_blur"];
 
-export async function startGameSession(assessmentId: number, preview: boolean) {
+export async function startGameSession(
+  assessmentId: number,
+  preview: boolean,
+  /* Net CLI: the topology (scenario number) or level the student picked. */
+  cli?: { variant?: unknown; level?: unknown }
+) {
   const me = await actor();
-  return run(async () => startSession(me, Number(assessmentId), Boolean(preview)));
+  const variant = Number(cli?.variant);
+  const level = typeof cli?.level === "string" ? cli.level.slice(0, 20) : null;
+  return run(async () =>
+    startSession(me, Number(assessmentId), Boolean(preview), {
+      variant: Number.isInteger(variant) && variant > 0 && variant < 10000 ? variant : null,
+      level,
+    })
+  );
 }
 
 export async function openGameQuestion(sessionId: string, questionId: number) {

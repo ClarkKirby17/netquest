@@ -57,7 +57,10 @@ export default function GameRunner({
   endsWhen,
   exitHref,
   terminal = null,
+  cliChoice,
 }: {
+  /* Net CLI final assessment: the level / topology the student picked. */
+  cliChoice?: { variant: number | null; level: string | null };
   /* Net CLI: a terminal with objectives replaces the Phaser world. */
   terminal?: { objectives: PlayableObjective[]; briefing: string } | null;
   game: AssessmentGame;
@@ -99,6 +102,36 @@ export default function GameRunner({
     lives: maxLives,
   }));
   const [touch, setTouch] = useState(false);
+
+  /* Difficulty: the player picks it on the start screen; the admin's
+     setting is the default, and the last pick per game is remembered.
+     It only changes the world, never where questions sit. */
+  const diffField = GAMES[game].settings.find((f) => f.key === "difficulty");
+  const diffOptions = diffField && diffField.kind === "select" ? diffField.options : null;
+  const diffKey = `nq-difficulty-${game}`;
+  const [difficulty, setDifficulty] = useState<string | null>(diffOptions ? String(settings.difficulty ?? diffOptions[0].value) : null);
+  const pickDifficulty = useCallback(
+    (v: string) => {
+      if (!diffOptions?.some((o) => o.value === v)) return;
+      setDifficulty(v);
+      setBoot((b) => ({ ...b, settings: { ...b.settings, difficulty: v } }));
+      try {
+        localStorage.setItem(diffKey, v);
+      } catch {
+        /* storage blocked: the pick still applies to this run */
+      }
+    },
+    [diffOptions, diffKey]
+  );
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(diffKey);
+      if (saved) pickDifficulty(saved);
+    } catch {
+      /* storage blocked */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [session, setSession] = useState<SessionPayload | null>(null);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [points, setPoints] = useState(0);
@@ -276,7 +309,7 @@ export default function GameRunner({
     setIntroError(null);
     const prev = live.current.phase;
     setPhase("starting");
-    const r = await startGameSession(assessmentId, preview);
+    const r = await startGameSession(assessmentId, preview, cliChoice);
     setBusy(false);
     if (!r.ok) {
       if (prev === "armed" || prev === "results") setFatal(r.error);
@@ -287,7 +320,7 @@ export default function GameRunner({
       return;
     }
     applySession(r.data);
-  }, [assessmentId, preview, applySession]);
+  }, [assessmentId, preview, applySession, cliChoice]);
 
   /* Intro → Start (a click, so fullscreen is allowed). */
   const onStart = useCallback(async () => {
@@ -734,6 +767,7 @@ export default function GameRunner({
           error={introError}
           onStart={() => void onStart()}
           onExit={() => void leave()}
+          difficulty={diffOptions && difficulty ? { options: diffOptions, value: difficulty, onChange: pickDifficulty } : null}
         />
       )}
 

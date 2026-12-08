@@ -75,12 +75,15 @@ export function IntroScreen({
   error,
   onStart,
   onExit,
+  difficulty,
 }: {
   info: GameInfoProps;
   busy: boolean;
   error?: string | null;
   onStart: () => void;
   onExit: () => void;
+  /* The player picks the difficulty here (the admin's setting is the default). */
+  difficulty?: { options: readonly { value: string; label: string }[]; value: string; onChange: (v: string) => void } | null;
 }) {
   const attemptsText =
     info.maxAttempts === 0
@@ -180,6 +183,35 @@ export function IntroScreen({
             <li>• Your browser can&apos;t go full screen, so focus mode is used: switching tabs or apps means restarting.</li>
           )}
         </ul>
+
+        {difficulty && (
+          <fieldset className="mt-7">
+            <legend className="text-sm font-semibold">Difficulty</legend>
+            <p className="mt-0.5 text-xs text-[var(--color-muted)]">Changes the game world (speed, enemies, obstacles), never the pass mark or your points.</p>
+            <div role="radiogroup" aria-label="Difficulty" className="mt-3 grid grid-cols-3 gap-2 sm:max-w-md">
+              {difficulty.options.map((o) => {
+                const on = o.value === difficulty.value;
+                return (
+                  <button
+                    key={o.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => difficulty.onChange(o.value)}
+                    className={
+                      "rounded-[10px] border px-3 py-2.5 text-sm font-semibold transition-colors " +
+                      (on
+                        ? "border-[var(--color-signal)] bg-[var(--color-signal-soft)] text-[var(--color-signal)]"
+                        : "border-[var(--color-line)] text-[var(--color-muted)] hover:border-[var(--color-muted)] hover:text-[var(--color-text)]")
+                    }
+                  >
+                    {o.label}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
 
         {error && <p role="alert" className="mt-5 rounded-[10px] border border-[rgba(255,77,109,.35)] bg-[rgba(255,77,109,.08)] px-4 py-3 text-sm text-[var(--color-alert)]">{error}</p>}
 

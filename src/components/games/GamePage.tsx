@@ -7,7 +7,8 @@ import type { AssessmentGame } from "@/db/schema";
 import { GAMES, normalizeSettings, placeQuestions } from "@/lib/game-assessments/games";
 import { GameError, loadPlayContext, studentState } from "@/lib/game-assessments/engine";
 import { dailyScoringRuns, scoringRunsToday } from "@/lib/game-assessments/arcade";
-import { cliScenario, cliVariants } from "@/lib/game-assessments/cli";
+import { cliScenario, cliVariants, hasLevels, levelOf, variantsOfLevel } from "@/lib/game-assessments/cli";
+import { CLI_LEVELS, isCliLevel } from "@/lib/cli-levels";
 import { isFinalTask, maxPointsFor } from "@/lib/game-assessments/final";
 import { adminHomeFor } from "@/lib/game-assessments/admin-paths";
 import GameRunner from "./GameRunner";
@@ -15,7 +16,8 @@ import GameRunner from "./GameRunner";
 type Props = {
   game: AssessmentGame;
   params: Promise<{ assessmentId: string }>;
-  searchParams: Promise<{ preview?: string; autostart?: string }>;
+  /* Net CLI final assessment: the topology (scenario number) or level picked on the Assessment task page. */
+  searchParams: Promise<{ preview?: string; autostart?: string; scenario?: string; level?: string }>;
 };
 
 /* Shared by the five /games/<game>/[assessmentId] routes. Checks access
@@ -37,6 +39,8 @@ export default async function GamePage({ game, params, searchParams }: Props) {
   const qs = new URLSearchParams();
   if (preview) qs.set("preview", "1");
   if (sp.autostart === "1") qs.set("autostart", "1");
+  if (sp.scenario) qs.set("scenario", sp.scenario);
+  if (sp.level) qs.set("level", sp.level);
   /* Each game has its own route; send a mismatched URL to the right one. */
   if (a.game !== game) redirect(`/games/${a.game}/${a.id}${qs.toString() ? `?${qs.toString()}` : ""}`);
 
@@ -87,10 +91,20 @@ export default async function GamePage({ game, params, searchParams }: Props) {
   /* Net CLI: a terminal with objectives, no questions. */
   if (GAMES[a.game].terminal) {
     /* What the intro shows before a run starts. With scenarios, the run's
-       own scenario (picked by the server) replaces this when it starts. */
+       own scenario (picked by the server) replaces this when it starts.
+       A levelled game runs the level / topology picked on the Assessment
+       task page; without a pick, students are sent there to choose. */
     const variants = await cliVariants(a.id);
-    const { objectives } = await cliScenario(a, variants[0] ?? null);
+    const levelled = hasLevels(a);
+    const pickedVariant = Number(sp.scenario);
+    const variant = variants.includes(pickedVariant) ? pickedVariant : null;
+    const level = variant ? levelOf(a, variant) : isCliLevel(sp.level) && variantsOfLevel(a, sp.level).length ? sp.level : null;
+    if (levelled && !variant && !level && !preview) redirect("/student/assessment");
+    const shown = variant ?? (level ? variantsOfLevel(a, level)[0] : variants[0] ?? null);
+    const scen = await cliScenario(a, shown);
+    const { objectives } = scen;
     if (objectives.length === 0) return <Blocked message="This game has no objectives yet." href={exitHref} />;
+    const levelLabel = scen.level ? CLI_LEVELS[scen.level].label : null;
     return (
       <GameRunner
         game={a.game}
@@ -103,21 +117,26 @@ export default async function GamePage({ game, params, searchParams }: Props) {
         endsWhen="all-answered"
         requiredCount={objectives.length}
         exitHref={exitHref}
-        terminal={{ objectives, briefing: a.instructions }}
+        terminal={{ objectives, briefing: variant ? scen.briefing : a.instructions }}
+        cliChoice={levelled ? { variant, level } : undefined}
         info={{
-          title: a.title,
+          title: levelLabel ? `${a.title} · ${levelLabel}` : a.title,
           gameName: GAMES[a.game].name,
-          description: a.description,
-          instructions: a.instructions,
+          description: levelled
+            ? variant
+              ? `Topology: ${scen.title}`
+              : "A random topology from this level."
+            : a.description,
+          instructions: variant ? scen.briefing : a.instructions,
           passingScore: a.passingScore,
           questionCount: objectives.length,
           maxAttempts: a.maxAttempts,
           attemptsUsed,
-          timeLimitSeconds: a.timeLimitSeconds,
+          timeLimitSeconds: scen.timeLimitSeconds,
           requireFullscreen: a.requireFullscreen,
           preview,
           arcade,
-          maxPoints,
+          maxPoints: levelled ? (await maxPointsFor(a, shown)) : maxPoints,
           exitLabel,
           terminal: true,
         }}

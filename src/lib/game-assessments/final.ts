@@ -1,11 +1,13 @@
-import { and, desc, eq, sql } from "drizzle-orm";
-import { db, gameAssessments, gameSessions, studentProfiles, auditLogs } from "@/db";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { db, gameAssessments, gameCliObjectives, gameSessions, studentProfiles, auditLogs } from "@/db";
 import type { GameAssessment, GameSession } from "@/db/schema";
 import { modulesForStudent } from "@/lib/learning";
 import { award, touchStreak } from "@/lib/gamification";
 import { getSettingInt } from "@/lib/settings";
 import { GAMES } from "./games";
-import { cliObjectiveCounts } from "./cli";
+import { cliObjectiveCounts, cliObjectivesFor, levelOf, variantsOfLevel } from "./cli";
+import { CLI_LEVELS, CLI_LEVEL_KEYS, scenarioList, type CliLevel } from "@/lib/cli-levels";
+import type { PlayableObjective } from "@/lib/cli-types";
 import { pointsForScore, pointsTopUp } from "./arcade-rules";
 
 /* ══════════════════════════════════════════════════════════════
@@ -34,8 +36,10 @@ export async function finalUnlocked(userId: number) {
 
 export type ScorePoints = { earned: number; total: number; max: number };
 
-/** Most points one game is worth. */
-export async function maxPointsFor(a: GameAssessment) {
+/** Most points one game (or, for a levelled Net CLI game, one level) is worth. */
+export async function maxPointsFor(a: GameAssessment, variant: number | null = null) {
+  const level = levelOf(a, variant);
+  if (level) return CLI_LEVELS[level].points;
   return isFinalTask(a) ? a.pointsPerRun : Math.max(0, await getSettingInt("module_points", 100));
 }
 
@@ -45,7 +49,9 @@ export async function maxPointsFor(a: GameAssessment) {
  * the student's best so far.
  */
 export async function awardScorePoints(s: GameSession, a: GameAssessment): Promise<ScorePoints> {
-  const max = await maxPointsFor(a);
+  const max = await maxPointsFor(a, s.cliVariant);
+  /* A levelled Net CLI game: each level is worth its own points. */
+  const level = levelOf(a, s.cliVariant);
   const [{ before }] = await db
     .select({ before: sql<number>`coalesce(sum(${gameSessions.pointsAwarded}), 0)` })
     .from(gameSessions)
@@ -53,7 +59,8 @@ export async function awardScorePoints(s: GameSession, a: GameAssessment): Promi
       and(
         eq(gameSessions.userId, s.userId),
         eq(gameSessions.assessmentId, a.id),
-        eq(gameSessions.isPreview, false)
+        eq(gameSessions.isPreview, false),
+        level ? inArray(gameSessions.cliVariant, variantsOfLevel(a, level)) : undefined
       )
     );
   const already = Number(before);
@@ -92,6 +99,21 @@ export async function awardScorePoints(s: GameSession, a: GameAssessment): Promi
   return { earned, total: already + earned, max };
 }
 
+export type LevelStanding = {
+  key: CliLevel;
+  label: string;
+  minutes: number;
+  maxPoints: number;
+  blurb: string;
+  runs: number;
+  bestPercent: number;
+  passed: boolean;
+  points: number;
+  firstPassAt: Date | null;
+  /* Every topology of this level, with its objectives (for the diagram). */
+  scenarios: { variant: number; title: string; objectives: PlayableObjective[] }[];
+};
+
 /** The final assessment tasks with this student's standing, for the Assessment task page. */
 export async function finalTasksFor(userId: number) {
   const games = (
@@ -107,11 +129,53 @@ export async function finalTasksFor(userId: number) {
   const out = [];
   for (const g of games) {
     const runs = await db
-      .select({ percent: gameSessions.percent, passed: gameSessions.passed, points: gameSessions.pointsAwarded, status: gameSessions.status })
+      .select({
+        percent: gameSessions.percent,
+        passed: gameSessions.passed,
+        points: gameSessions.pointsAwarded,
+        status: gameSessions.status,
+        variant: gameSessions.cliVariant,
+        endedAt: gameSessions.endedAt,
+      })
       .from(gameSessions)
       .where(and(eq(gameSessions.userId, userId), eq(gameSessions.assessmentId, g.id), eq(gameSessions.isPreview, false)))
       .orderBy(desc(gameSessions.startedAt));
     const ended = runs.filter((r) => r.status !== "active");
+
+    /* Levelled Net CLI game: standing per level, plus every topology. */
+    const scen = scenarioList(g.cliScenarios);
+    let levels: LevelStanding[] | null = null;
+    if (scen.some(Boolean)) {
+      const all = await cliObjectivesFor(g.id, "all");
+      const rows = await db
+        .select({ id: gameCliObjectives.id, variant: gameCliObjectives.variant })
+        .from(gameCliObjectives)
+        .where(eq(gameCliObjectives.assessmentId, g.id));
+      const variantOf = new Map(rows.map((r) => [r.id, r.variant]));
+      levels = CLI_LEVEL_KEYS.map((key) => {
+        const vs = variantsOfLevel(g, key);
+        const mine = ended.filter((r) => r.variant !== null && vs.includes(r.variant));
+        const passes = mine.filter((r) => r.passed && r.endedAt).map((r) => r.endedAt!.getTime());
+        return {
+          key,
+          label: CLI_LEVELS[key].label,
+          minutes: CLI_LEVELS[key].minutes,
+          maxPoints: CLI_LEVELS[key].points,
+          blurb: CLI_LEVELS[key].blurb,
+          runs: mine.length,
+          bestPercent: mine.reduce((m, r) => Math.max(m, r.percent), 0),
+          passed: passes.length > 0,
+          points: mine.reduce((n, r) => n + r.points, 0),
+          firstPassAt: passes.length ? new Date(Math.min(...passes)) : null,
+          scenarios: vs.map((v) => ({
+            variant: v,
+            title: scen[v - 1]?.title ?? `Scenario ${v}`,
+            objectives: all.filter((o) => [0, v].includes(variantOf.get(o.id) ?? -1)),
+          })),
+        };
+      }).filter((l) => l.scenarios.length > 0);
+    }
+
     out.push({
       id: g.id,
       title: g.title,
@@ -120,12 +184,13 @@ export async function finalTasksFor(userId: number) {
       objectives: counts.get(g.id) ?? 0,
       timeLimitSeconds: g.timeLimitSeconds,
       passingScore: g.passingScore,
-      maxPoints: g.pointsPerRun,
+      maxPoints: levels ? levels.reduce((n, l) => n + l.maxPoints, 0) : g.pointsPerRun,
       runs: ended.length,
       bestPercent: ended.reduce((m, r) => Math.max(m, r.percent), 0),
-      passed: ended.some((r) => r.passed),
+      passed: levels ? levels.every((l) => l.passed) : ended.some((r) => r.passed),
       points: runs.reduce((n, r) => n + r.points, 0),
       inProgress: runs.some((r) => r.status === "active"),
+      levels,
     });
   }
   return out;
@@ -135,26 +200,36 @@ export type FinalTask = Awaited<ReturnType<typeof finalTasksFor>>[number];
 /* ─────────────────────────── certificate ─────────────────────────── */
 
 /**
- * The Net CLI certificate: earned once every published final task
- * (Easy, Medium and Hard) has a passing run. completedAt is when the
- * last of them was first passed.
+ * The Net CLI certificate: earned once every published final task is
+ * passed (for a levelled Net CLI game: every level). completedAt is when
+ * the last of them was first passed.
  */
 export async function certificateFor(userId: number) {
   const tasks = await finalTasksFor(userId);
-  const rows = [];
+  const rows: { title: string; bestPercent: number; passed: boolean; passingScore: number }[] = [];
   let completedAt: Date | null = null;
+  const later = (d: Date | null | undefined) => {
+    if (d && (!completedAt || d.getTime() > completedAt.getTime())) completedAt = d;
+  };
   for (const t of tasks) {
+    if (t.levels) {
+      for (const l of t.levels) {
+        later(l.firstPassAt);
+        rows.push({ title: l.label, bestPercent: l.bestPercent, passed: l.passed, passingScore: t.passingScore });
+      }
+      continue;
+    }
     const [first] = await db
       .select({ at: gameSessions.endedAt })
       .from(gameSessions)
       .where(and(eq(gameSessions.userId, userId), eq(gameSessions.assessmentId, t.id), eq(gameSessions.isPreview, false), eq(gameSessions.passed, true)))
       .orderBy(gameSessions.endedAt)
       .limit(1);
-    if (first?.at && (!completedAt || first.at.getTime() > completedAt.getTime())) completedAt = first.at;
+    later(first?.at);
     rows.push({ title: t.title, bestPercent: t.bestPercent, passed: t.passed, passingScore: t.passingScore });
   }
   const earned = tasks.length > 0 && tasks.every((t) => t.passed);
-  return { earned, tasks: rows, completedAt: earned ? completedAt : null };
+  return { earned, tasks: rows, completedAt: earned ? (completedAt as Date | null) : null };
 }
 
 /** After a passing final-task run: the certificate earns "cli-certified". */
