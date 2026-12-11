@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { Menu, X, LogOut, Bell, PanelLeftClose, PanelLeftOpen, Loader2 } from "lucide-react";
+import { Menu, X, LogOut, PanelLeftClose, PanelLeftOpen, Loader2 } from "lucide-react";
 import { NAV, ROLE_LABEL } from "@/lib/nav";
 import type { Role } from "@/db/schema";
 import ProfileMenu from "./ProfileMenu";
+import NotificationBell from "./NotificationBell";
 import { cn } from "@/lib/utils";
 import SignOutButton from "./SignOutButton";
 
@@ -214,18 +215,7 @@ export default function AppShell({
           </button>
 
           <div className="ml-auto flex items-center gap-4">
-            <Link
-              href="/account/notifications"
-              className="relative text-[var(--color-muted)] transition-colors hover:text-[var(--color-signal)]"
-              aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
-            >
-              <Bell size={18} />
-              {unread > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-signal)] px-1 font-[family-name:var(--font-mono-src)] text-[.6rem] font-bold text-[var(--color-void)]">
-                  {unread > 9 ? "9+" : unread}
-                </span>
-              )}
-            </Link>
+            <NotificationBell initialUnread={unread} />
 
             <ProfileMenu role={role} name={name} email={email} />
           </div>

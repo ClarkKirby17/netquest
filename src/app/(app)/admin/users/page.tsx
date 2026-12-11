@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { and, asc, count, eq, ilike, inArray, or } from "drizzle-orm";
-import { Search, Users as UsersIcon } from "lucide-react";
+import { Search, UserPlus, Users as UsersIcon } from "lucide-react";
 import { db, users } from "@/db";
 import { requireRole } from "@/lib/guard";
 import { Card, CardHead, PageHead, Table, Th, Td, Pill, Empty } from "@/components/ui";
@@ -68,6 +68,11 @@ export default async function UsersPage({
         eyebrow="institution"
         title="Users"
         sub="Students and instructors. Admin accounts are managed by the super admin."
+        action={
+          <Link href="/admin/users/add" className="btn btn-primary px-4 py-2 text-sm">
+            <UserPlus size={15} /> Add students
+          </Link>
+        }
       />
 
       <Card className="mb-4 p-4">

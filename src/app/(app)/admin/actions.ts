@@ -10,6 +10,7 @@ import {
 import { sanitizeHtml } from "@/lib/sanitize";
 import bcrypt from "bcryptjs";
 import { requireRole } from "@/lib/guard";
+import { notify, studentIds } from "@/lib/notify";
 import { assessmentBlockingModuleDelete, removeAssessmentForModule } from "@/lib/game-assessments/admin";
 
 /* Admin and superadmin share these — superadmin inherits everything. */
@@ -76,6 +77,16 @@ export async function togglePublish(formData: FormData) {
     userRole: me.role,
     details: target.title,
   });
+  if (publish) {
+    /* Once per module, even if it's hidden and published again. */
+    await notify(await studentIds(), {
+      kind: "content",
+      key: `content:module:${id}`,
+      title: `New module: ${target.title}`,
+      body: `Module ${target.moduleNumber} is now available.`,
+      link: "/student/modules",
+    });
+  }
 
   revalidatePath("/admin/modules");
   revalidatePath("/admin");

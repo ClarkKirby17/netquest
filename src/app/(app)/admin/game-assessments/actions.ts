@@ -8,6 +8,8 @@ import {
 } from "@/db";
 import { OBJECTIVE_KINDS, OBJECTIVE_IFACES } from "@/lib/cli-types";
 import { requireRole } from "@/lib/guard";
+import { notify, studentIds } from "@/lib/notify";
+import { isFinalTask } from "@/lib/game-assessments/final";
 import { adminHomeFor } from "@/lib/game-assessments/admin-paths";
 import { GAMES, defaultSettings, settingsSchema, normalizeSettings } from "@/lib/game-assessments/games";
 import {
@@ -245,6 +247,14 @@ export async function publishAssessment(formData: FormData) {
     .where(eq(gameAssessments.id, id));
 
   await audit(me, "game_assessment.published", `${id} ${a.a.title}`);
+  /* Tell students, once per game. */
+  const mod = a.a.moduleId ? await db.query.modules.findFirst({ where: eq(modules.id, a.a.moduleId) }) : null;
+  /* A game for a module students can't see yet stays quiet. */
+  if (!a.a.moduleId || mod?.isPublished) await notify(await studentIds(), isFinalTask(a.a)
+    ? { kind: "content", key: `content:game:${id}`, title: `Final assessment ready: ${a.a.title}`, body: "It opens once you finish every module.", link: "/student/assessment" }
+    : a.a.kind === "arcade"
+      ? { kind: "content", key: `content:game:${id}`, title: `New arcade game: ${a.a.title}`, body: "Play it on the Arcade games page.", link: "/student/arcade" }
+      : { kind: "content", key: `content:game:${id}`, title: `Module game ready: ${a.a.title}`, body: mod ? `Module ${mod.moduleNumber}'s game is live. Finish the lessons, then pass it to complete the module.` : "A module game is live.", link: a.a.moduleId ? `/student/modules/${a.a.moduleId}` : "/student/modules" });
   refresh(id);
   revalidatePath("/student/modules");
   revalidatePath("/student/arcade");

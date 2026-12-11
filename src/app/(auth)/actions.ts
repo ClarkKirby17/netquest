@@ -7,7 +7,7 @@ import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { AuthError } from "next-auth";
 import { signIn } from "@/auth";
 import {
-  db, users, studentProfiles, instructorProfiles, sections,
+  db, users, studentProfiles, instructorProfiles, sections, courses,
   verificationCodes, passwordResets, auditLogs, gamification,
 } from "@/db";
 import { loginSchema, registerSchema, verifySchema } from "@/lib/validations";
@@ -15,6 +15,8 @@ import { sendVerificationCode, sendPasswordResetCode } from "@/lib/mail";
 import { HOME_FOR } from "@/lib/roles";
 import { getSetting } from "@/lib/settings";
 import { checkLimit } from "@/lib/ratelimit";
+import { adminIds, notify } from "@/lib/notify";
+import { stamp } from "@/lib/when";
 
 export type ActionState = {
   error?: string;
@@ -73,6 +75,7 @@ export async function registerAction(
   }
 
   const passwordHash = await bcrypt.hash(data.password, 12);
+  let newUserId = 0;
 
   try {
     await db.transaction(async (tx) => {
@@ -86,6 +89,7 @@ export async function registerAction(
           status: "pending",
         })
         .returning({ id: users.id });
+      newUserId = user.id;
 
       if (data.role === "student") {
         await tx.insert(studentProfiles).values({
@@ -122,6 +126,31 @@ export async function registerAction(
     }
     console.error("register failed:", e);
     throw e;
+  }
+
+  /* Tell whoever approves this account. Keyed by the new account, so a
+     repeated request can't notify twice (and a duplicate email never
+     got this far). */
+  const course = await db.query.courses.findFirst({ where: eq(courses.id, data.courseId) });
+  const where = `${course?.name ?? "their course"} · ${section.name}`;
+  if (data.role === "student") {
+    await notify([sectionInstructor!.userId], {
+      kind: "registration",
+      key: `register:${newUserId}`,
+      subjectUserId: newUserId,
+      title: `New student registered: ${data.fullName}`,
+      body: `A new student has registered. ${data.fullName} (${data.email}) signed up for ${where} on ${stamp(new Date())} and is waiting for your approval.`,
+      link: `/instructor/students/${newUserId}`,
+    });
+  } else {
+    await notify(await adminIds(), {
+      kind: "registration",
+      key: `register:${newUserId}`,
+      subjectUserId: newUserId,
+      title: `New instructor registered: ${data.fullName}`,
+      body: `${data.fullName} (${data.email}) registered as the instructor for ${where} on ${stamp(new Date())} and is waiting for approval.`,
+      link: "/admin/approvals",
+    });
   }
 
   // redirect() must stay OUTSIDE the try/catch, because it works by throwing.

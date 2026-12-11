@@ -11,6 +11,7 @@ import { PageHead } from "@/components/ui";
 import SubmitButton from "@/components/ui/SubmitButton";
 import { cn } from "@/lib/utils";
 import { clearRead, markAllRead, markRead, openNotification } from "./actions";
+import { visible } from "@/lib/notify";
 
 /* What a notification is about, from where it points (or its title). */
 function kindOf(n: { title: string; link: string | null }): { icon: LucideIcon; tone: string } {
@@ -60,11 +61,11 @@ export default async function NotificationsPage({
   const rows = await db
     .select()
     .from(notifications)
-    .where(unreadOnly ? and(eq(notifications.userId, userId), eq(notifications.isRead, false)) : eq(notifications.userId, userId))
+    .where(unreadOnly ? and(eq(notifications.userId, userId), eq(notifications.isRead, false), visible()) : and(eq(notifications.userId, userId), visible()))
     .orderBy(desc(notifications.createdAt))
     .limit(100);
-  const [{ unread }] = await db.select({ unread: count() }).from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
-  const [{ total }] = await db.select({ total: count() }).from(notifications).where(eq(notifications.userId, userId));
+  const [{ unread }] = await db.select({ unread: count() }).from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.isRead, false), visible()));
+  const [{ total }] = await db.select({ total: count() }).from(notifications).where(and(eq(notifications.userId, userId), visible()));
 
   const now = new Date();
   const groups = new Map<string, typeof rows>();

@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import {
-  db, users, studentProfiles, notifications, auditLogs, gamification,
+  db, users, studentProfiles, notifications, auditLogs, gamification, gameAssessments, gameSessions,
 } from "@/db";
+import { notify } from "@/lib/notify";
 import bcrypt from "bcryptjs";
 import { requireRole } from "@/lib/guard";
 
@@ -46,6 +47,8 @@ export async function approveStudent(formData: FormData) {
 
   revalidatePath("/instructor/approvals");
   revalidatePath("/instructor");
+  revalidatePath(`/instructor/students/${studentId}`);
+  goTo(formData);
 }
 
 export async function rejectStudent(formData: FormData) {
@@ -77,6 +80,63 @@ export async function rejectStudent(formData: FormData) {
 
   revalidatePath("/instructor/approvals");
   revalidatePath("/instructor");
+  goTo(formData);
+}
+
+/* Forms on a student's page send `then` to come back somewhere sensible. */
+function goTo(formData: FormData) {
+  const then = String(formData.get("then") ?? "");
+  if (/^\/instructor\/[\w/?=&-]*$/.test(then)) redirect(then);
+}
+
+/* ─────────────────────────── attempts ───────────────────────────
+   A student who used every attempt on a module game (or the final task)
+   is stuck. Resetting sets their failed attempts aside: they stay in
+   the history but no longer count, so the student can play again. */
+
+export async function resetGameAttempts(formData: FormData) {
+  const me = await requireRole("instructor");
+  const studentId = Number(formData.get("userId"));
+  const assessmentId = Number(formData.get("assessmentId"));
+  if (!Number.isInteger(studentId) || !Number.isInteger(assessmentId)) return;
+
+  const mine = await db.query.studentProfiles.findFirst({
+    where: and(eq(studentProfiles.userId, studentId), eq(studentProfiles.instructorId, me.userId)),
+  });
+  const game = await db.query.gameAssessments.findFirst({ where: eq(gameAssessments.id, assessmentId) });
+  if (!mine || !game) return;
+
+  const cleared = await db
+    .update(gameSessions)
+    .set({ countsAsAttempt: false })
+    .where(
+      and(
+        eq(gameSessions.userId, studentId),
+        eq(gameSessions.assessmentId, assessmentId),
+        eq(gameSessions.isPreview, false),
+        eq(gameSessions.countsAsAttempt, true),
+        ne(gameSessions.status, "active"),
+        eq(gameSessions.passed, false)
+      )
+    )
+    .returning({ id: gameSessions.id });
+
+  if (cleared.length) {
+    await notify([studentId], {
+      kind: "retry",
+      title: `Your attempts on ${game.title} were reset`,
+      body: "Your instructor gave you a fresh set of attempts. Good luck!",
+      link: game.moduleId ? `/student/modules/${game.moduleId}` : "/student/assessment",
+    });
+    await db.insert(auditLogs).values({
+      event: "game.attempts_reset",
+      userId: me.userId,
+      userRole: "instructor",
+      details: `student:${studentId} game:${assessmentId} (${cleared.length} attempts)`,
+    });
+  }
+  revalidatePath(`/instructor/students/${studentId}`);
+  revalidatePath("/instructor/students");
 }
 
 /** Same idea as the admin action, scoped to this instructor's students. */

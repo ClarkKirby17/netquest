@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { db, lessonProgress, lessons, notifications } from "@/db";
 import { requireRole } from "@/lib/guard";
+import { visible } from "@/lib/notify";
 import { modulesForStudent, overallStats } from "@/lib/learning";
 import { badgeCatalog, LEVEL_TITLES, stateFor } from "@/lib/gamification";
 import { initials, standings } from "@/lib/standings";
@@ -27,7 +28,7 @@ export default async function StudentDashboard() {
   const recent = await db
     .select()
     .from(notifications)
-    .where(eq(notifications.userId, me.userId))
+    .where(and(eq(notifications.userId, me.userId), visible()))
     .orderBy(desc(notifications.createdAt))
     .limit(4);
 

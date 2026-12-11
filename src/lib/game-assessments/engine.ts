@@ -11,6 +11,7 @@ import { cliObjectiveCounts, cliScenario, gradeCli, limitSecondsFor, pickCliVari
 import { isCliLevel, isCliTopology, scenarioList } from "@/lib/cli-levels";
 import { awardScorePoints, checkCertificateBadge, finalUnlocked, isFinalTask, type ScorePoints } from "./final";
 import { checkSpeedRecord } from "@/lib/speed";
+import { afterGradedRun } from "./notices";
 import { cleanLog } from "@/lib/cli-sim";
 import { awardArcadeRun, type ArcadeRunResult } from "./arcade";
 import {
@@ -755,7 +756,7 @@ async function closeSession(
     await refreshProgress(closed.userId, a.id);
     points = await awardScorePoints(closed, a);
     if (closed.passed) {
-      await checkSpeedRecord(closed.userId, a.id, closed.id);
+      await checkSpeedRecord(closed.userId, a.id, closed.id, a.title);
       await checkCertificateBadge(closed.userId);
     }
   } else if (!closed.isPreview && a.kind === "arcade") {
@@ -790,10 +791,15 @@ async function closeSession(
         await onGameAssessmentPassed(closed.userId, closed.percent, closed.attemptNumber, xp.total);
       }
       if (a.moduleId) moduleCompleted = await refreshModuleCompletion(closed.userId, a.moduleId);
-      await checkSpeedRecord(closed.userId, a.id, closed.id);
+      await checkSpeedRecord(closed.userId, a.id, closed.id, a.title);
     }
     /* Module points: 0 below the pass mark, else that percent of the module's points (best score counts). */
     points = await awardScorePoints(closed, a);
+  }
+  /* Bell: instructor notices (passed final, stuck, flagged) and the
+     student's "retry is open" notice. */
+  if (!closed.isPreview && (isFinalTask(a) || a.kind !== "arcade")) {
+    await afterGradedRun(closed, a, await studentState(closed.userId, a));
   }
   return resultFor(closed, a, { moduleCompleted, xp, arcade, points }, score);
 }

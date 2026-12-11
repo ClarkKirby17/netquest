@@ -1,21 +1,24 @@
 import Link from "next/link";
 import { and, count, eq, ilike, or } from "drizzle-orm";
-import { Users, Search } from "lucide-react";
+import { Users, Search, UserPlus, AlertTriangle } from "lucide-react";
 import { db, users, studentProfiles, sections, lessons, lessonProgress, modules } from "@/db";
 import { requireRole } from "@/lib/guard";
 import { Card, CardHead, PageHead, Table, Th, Td, Progress, Empty } from "@/components/ui";
 import ResetPasswordInline from "@/components/app/ResetPasswordInline";
 import { resetStudentPassword } from "../actions";
 import SubmitButton from "@/components/ui/SubmitButton";
+import { stuckGames } from "@/lib/game-assessments/roster";
+import { cn } from "@/lib/utils";
 
 export default async function StudentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; filter?: string }>;
 }) {
   const me = await requireRole("instructor");
-  const { q: rawQ } = await searchParams;
+  const { q: rawQ, filter } = await searchParams;
   const q = (rawQ ?? "").trim();
+  const needsHelp = filter === "stuck";
 
   const [{ n: totalLessons }] = await db
     .select({ n: count() })
@@ -42,8 +45,13 @@ export default async function StudentsPage({
     )
     .orderBy(users.fullName);
 
+  /* Students out of attempts on a graded game. */
+  const stuck = await stuckGames(roster.map((s) => s.id));
+  const stuckOf = (id: number) => stuck.filter((g) => g.userId === id);
+  const shown = needsHelp ? roster.filter((s) => stuckOf(s.id).length > 0) : roster;
+
   const withProgress = await Promise.all(
-    roster.map(async (s) => {
+    shown.map(async (s) => {
       const [{ n }] = await db
         .select({ n: count() })
         .from(lessonProgress)
@@ -54,7 +62,16 @@ export default async function StudentsPage({
 
   return (
     <>
-      <PageHead eyebrow="your class" title="Students" sub="Active students assigned to you." />
+      <PageHead
+        eyebrow="your class"
+        title="Students"
+        sub="Active students assigned to you."
+        action={
+          <Link href="/instructor/students/add" className="btn btn-primary px-4 py-2 text-sm">
+            <UserPlus size={15} /> Add students
+          </Link>
+        }
+      />
 
       <Card className="mb-4 p-4">
         <form method="get" className="flex flex-wrap items-end gap-2">
@@ -73,11 +90,29 @@ export default async function StudentsPage({
           <SubmitButton className="btn btn-primary px-4 py-2 text-sm"><Search size={14} /> Search</SubmitButton>
           <Link href="/instructor/students" className="btn btn-ghost px-4 py-2 text-sm">Reset</Link>
         </form>
+        <div className="mt-3 flex gap-2 text-sm">
+          <Link
+            href="/instructor/students"
+            className={cn("rounded-full px-3 py-1", !needsHelp ? "bg-[var(--color-signal-soft)] text-[var(--color-signal)]" : "text-[var(--color-muted)] hover:text-[var(--color-text)]")}
+          >
+            Everyone
+          </Link>
+          <Link
+            href="/instructor/students?filter=stuck"
+            className={cn("rounded-full px-3 py-1", needsHelp ? "bg-[rgba(255,184,77,.12)] text-[var(--color-warn)]" : "text-[var(--color-muted)] hover:text-[var(--color-text)]")}
+          >
+            Needs help ({new Set(stuck.map((g) => g.userId)).size})
+          </Link>
+        </div>
       </Card>
       <Card>
-        <CardHead title="Roster" sub={`${withProgress.length} active`} />
+        <CardHead title={needsHelp ? "Needs help" : "Roster"} sub={needsHelp ? `${withProgress.length} out of attempts on a graded game` : `${withProgress.length} active`} />
         {withProgress.length === 0 ? (
-          <Empty icon={Users} title="No active students yet" body="Approved students appear here." />
+          needsHelp ? (
+            <Empty icon={Users} title="Nobody is stuck" body="Students who use every attempt on a module game show up here." />
+          ) : (
+            <Empty icon={Users} title="No active students yet" body="Approved students appear here. Use Add students to enroll your class yourself." />
+          )
         ) : (
           <Table>
             <thead>
@@ -87,8 +122,13 @@ export default async function StudentsPage({
               {withProgress.map((s) => (
                 <tr key={s.id}>
                   <Td>
-                    <div className="font-medium">{s.name}</div>
+                    <Link href={`/instructor/students/${s.id}`} className="font-medium hover:text-[var(--color-signal)]">{s.name}</Link>
                     <div className="text-xs text-[var(--color-muted)]">{s.email}</div>
+                    {stuckOf(s.id).map((g) => (
+                      <div key={g.assessmentId} className="mt-1 flex items-center gap-1 text-xs text-[var(--color-warn)]">
+                        <AlertTriangle size={12} /> Out of attempts: {g.title}
+                      </div>
+                    ))}
                   </Td>
                   <Td className="text-[var(--color-muted)]">{s.section}</Td>
                   <Td><span className="font-[family-name:var(--font-mono-src)] text-[var(--color-signal)]">{s.points}</span></Td>

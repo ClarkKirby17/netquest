@@ -7,6 +7,7 @@ import { onLessonCompleted, onModuleCompleted } from "./gamification";
 import { renderEmbeds } from "./embeds";
 import { extractChecks, passedCheckKeys } from "./lesson-checks/reader";
 import { checkSpeedrunner } from "./speed";
+import { instructorOf, nameOf, notify } from "./notify";
 
 /* ══════════════════════════════════════════════════════════════
    LEARNING ENGINE
@@ -463,7 +464,10 @@ async function checkModuleCompletion(userId: number, moduleId: number): Promise<
   await onModuleCompleted(userId);
   /* The whole course done: a top-3 finishing time earns "speedrunner". */
   const stats = await overallStats(userId);
-  if (stats.modulesTotal > 0 && stats.modulesDone === stats.modulesTotal) await checkSpeedrunner(userId);
+  if (stats.modulesTotal > 0 && stats.modulesDone === stats.modulesTotal) {
+    await checkSpeedrunner(userId);
+    await onCourseFinished(userId);
+  }
 
   return true;
 }
@@ -486,4 +490,36 @@ export async function overallStats(userId: number) {
 /** Re-evaluate a module after a game pass (or unpublish), so completion + unlocking catch up. */
 export async function refreshModuleCompletion(userId: number, moduleId: number) {
   return checkModuleCompletion(userId, moduleId);
-}
+}
+/* Every module done: the final assessment opens for the student, and
+   their instructor hears about it. Keyed, so it's said once. */
+async function onCourseFinished(userId: number) {
+  const final = await db.query.gameAssessments.findFirst({
+    columns: { id: true, title: true },
+    where: and(
+      eq(gameAssessments.kind, "arcade"),
+      eq(gameAssessments.game, "net-cli"),
+      eq(gameAssessments.status, "published")
+    ),
+  });
+  if (final) {
+    await notify([userId], {
+      kind: "unlocked",
+      key: "final-unlocked",
+      title: `${final.title} is unlocked 🎓`,
+      body: "You finished every module. Your final assessment is open: pick a topology and a level to start.",
+      link: "/student/assessment",
+    });
+  }
+  const instructor = await instructorOf(userId);
+  if (instructor) {
+    await notify([instructor], {
+      kind: "unlocked",
+      key: `course-done:${userId}`,
+      subjectUserId: userId,
+      title: `${await nameOf(userId)} finished every module`,
+      body: final ? `They can now take ${final.title}.` : "Every published module is complete.",
+      link: `/instructor/students/${userId}`,
+    });
+  }
+}

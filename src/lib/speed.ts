@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { award } from "@/lib/gamification";
+import { dayKey, instructorOf, nameOf, notify, notifyGrouped } from "@/lib/notify";
 
 /* ══════════════════════════════════════════════════════════════
    TIME LEADERBOARDS
@@ -146,26 +147,81 @@ export function formatDuration(ms: number, clock = false) {
 export async function checkSpeedrunner(userId: number) {
   try {
     const top = (await courseFinishers()).slice(0, 3);
-    if (top.some((f) => f.userId === userId)) await award(userId, ["speedrunner"]);
+    const me = top.find((f) => f.userId === userId);
+    if (me) {
+      await award(userId, ["speedrunner"]);
+      await notify([me.instructorId ?? 0], {
+        kind: "speed",
+        key: `speed:course:${userId}`,
+        subjectUserId: userId,
+        title: `${me.name} finished the course #${me.rank} fastest`,
+        body: `Every module done in ${formatDuration(me.durationMs)}.`,
+        link: "/instructor/leaderboard",
+      });
+    }
   } catch (e) {
     console.error("speed.checkSpeedrunner", e);
   }
 }
 
-/** After a passing run: the game's fastest passing time earns "speed-record". */
-export async function checkSpeedRecord(userId: number, assessmentId: number, sessionId: string) {
+/**
+ * After a passing run. The game's fastest passing time earns
+ * "speed-record" and tells the student who held the record before; a
+ * new record or a top-3 time is reported to the student's instructor
+ * (grouped per day).
+ */
+export async function checkSpeedRecord(userId: number, assessmentId: number, sessionId: string, title = "a game") {
   try {
     const rows = Array.from(
-      await db.execute<{ id: string; ms: string | number }>(sql`
-        SELECT id, (extract(epoch FROM (ended_at - started_at)) * 1000 - paused_ms)::bigint AS ms
+      await db.execute<{ id: string; user_id: number; ms: string | number }>(sql`
+        SELECT id, user_id, (extract(epoch FROM (ended_at - started_at)) * 1000 - paused_ms)::bigint AS ms
         FROM game_sessions
         WHERE assessment_id = ${assessmentId} AND is_preview = false AND passed = true
           AND status = 'completed' AND ended_at IS NOT NULL
         ORDER BY ms ASC, ended_at ASC
-        LIMIT 1
+        LIMIT 200
       `)
-    ) as { id: string; ms: string | number }[];
-    if (rows[0]?.id === sessionId) await award(userId, ["speed-record"]);
+    ) as { id: string; user_id: number; ms: string | number }[];
+
+    /* Each student's best run, in order. */
+    const best: { id: string; userId: number; ms: number }[] = [];
+    for (const r of rows) {
+      if (!best.some((b) => b.userId === Number(r.user_id))) best.push({ id: r.id, userId: Number(r.user_id), ms: Number(r.ms) });
+    }
+    const rank = best.findIndex((b) => b.id === sessionId) + 1; // 0 = not this student's best
+    if (rank === 0) return;
+
+    if (rank === 1) {
+      await award(userId, ["speed-record"]);
+      /* Whoever held the record before this run (the fastest other run).
+         Beating your own record tells nobody. */
+      const prev = rows.find((r) => r.id !== sessionId);
+      const before = prev && Number(prev.user_id) !== userId ? { userId: Number(prev.user_id), ms: Number(prev.ms) } : null;
+      if (before) {
+        await notify([before.userId], {
+          kind: "record-beaten",
+          key: `beaten:${sessionId}`,
+          title: `Your record on ${title} was beaten`,
+          body: `${await nameOf(userId)} finished in ${formatDuration(Number(best[0].ms), true)}. Your best is ${formatDuration(before.ms, true)}.`,
+          link: "/student/leaderboard",
+        });
+      }
+    }
+    if (rank <= 3) {
+      const name = await nameOf(userId);
+      await notifyGrouped(
+        await instructorOf(userId),
+        `speed:${dayKey()}`,
+        {
+          kind: "speed",
+          subjectUserId: userId,
+          title: rank === 1 ? `${name} set a new record on ${title}` : `${name} has the #${rank} time on ${title}`,
+          body: `Finished in ${formatDuration(best[rank - 1].ms, true)}.`,
+          link: "/instructor/leaderboard",
+        },
+        (n) => ({ title: `${n} new top-3 times today`, body: "See the time leaderboards.", link: "/instructor/leaderboard" })
+      );
+    }
   } catch (e) {
     console.error("speed.checkSpeedRecord", e);
   }

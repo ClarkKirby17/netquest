@@ -635,9 +635,22 @@ export const notifications = pgTable(
     body: text("body").notNull().default(""),
     link: varchar("link", { length: 255 }),
     isRead: boolean("is_read").notNull().default(false),
+    /* When it shows up. Usually now; a "retry is open" notice is written
+       ahead with the time the cooldown ends, and stays hidden until then. */
     createdAt: timestamp("created_at").notNull().defaultNow(),
+    /* What it's about (registration, stuck, record, …), for the icon. */
+    kind: varchar("kind", { length: 40 }).notNull().default("general"),
+    /* One notice per key per person: repeated requests can't duplicate it,
+       and grouped notices ("3 students …") update the same row. */
+    dedupeKey: varchar("dedupe_key", { length: 160 }),
+    /* The student it's about, so the bell can open their page. */
+    subjectUserId: integer("subject_user_id").references(() => users.id, { onDelete: "set null" }),
+    groupCount: integer("group_count").notNull().default(1),
   },
-  (t) => ({ userIdx: index("notif_user_idx").on(t.userId, t.isRead) })
+  (t) => ({
+    userIdx: index("notif_user_idx").on(t.userId, t.isRead),
+    dedupeIdx: uniqueIndex("notif_user_dedupe_idx").on(t.userId, t.dedupeKey),
+  })
 );
 
 export const auditLogs = pgTable(
