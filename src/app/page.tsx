@@ -14,6 +14,7 @@ const TEAM = [
   { name: "Jorence Perualila", photo: "/team/jorence.jpg", role: "Developer" },
   { name: "Michael John Quinones", photo: "/team/michael.jpg", role: "Developer" },
   { name: "John Michael Dela Cruz", photo: "/team/john.jpg", role: "Developer" },
+  { name: "Clark Kirby Normor", photo: "/team/clark.jpg", role: "Developer" },
 ];
 
 /* What one module looks like, start to finish: a real sequence, drawn

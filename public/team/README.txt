@@ -1,11 +1,12 @@
 Team photos for the landing page
 =================================
-Drop four images in this folder with these exact names:
+Drop five images in this folder with these exact names:
 
   jed.jpg       Jed Neo Mirabueno
   jorence.jpg   Jorence Perualila
   michael.jpg   Michael John Quinones
   john.jpg      John Michael Dela Cruz
+  clark.jpg     Clark Kirby Normor
 
 Square images work best — around 400x400. They're displayed as circles,
 so anything important should sit in the middle.

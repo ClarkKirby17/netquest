@@ -9,7 +9,7 @@ export type Member = { name: string; photo: string; role: string };
    initials — onError only exists in the browser. */
 export default function TeamGrid({ team }: { team: Member[] }) {
   return (
-    <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+    <div className={`mt-12 grid gap-5 sm:grid-cols-2 ${team.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
       {team.map((member) => (
         <TeamCard key={member.name} member={member} />
       ))}
