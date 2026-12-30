@@ -29,7 +29,8 @@ export default async function GameAssessmentsPage({
   ] as const;
 
   return (
-    <>
+    /* data-wide: this page uses the full width of the screen (see AppShell). */
+    <div data-wide>
       <PageHead
         title="Module games"
         sub="Each module's final assessment. A module with a published game completes when its lessons are finished and the game is passed."
@@ -81,66 +82,80 @@ export default async function GameAssessmentsPage({
           <Table>
             <thead>
               <tr>
-                <Th>Assessment</Th>
                 <Th>Module</Th>
+                <Th>Assessment</Th>
                 <Th>Game</Th>
-                <Th className="text-right">Questions</Th>
-                <Th className="text-right">Pass / points</Th>
+                <Th className="text-right">Graded</Th>
+                <Th className="text-right">Pass mark</Th>
                 <Th>Status</Th>
-                <Th>Created</Th>
                 <Th>Updated</Th>
                 <Th className="text-right">Actions</Th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.a.id}>
-                  <Td className="font-medium">
-                    <Link href={`/admin/game-assessments/${r.a.id}`} className="hover:text-[var(--color-signal)]">
-                      {r.a.title}
-                    </Link>
-                  </Td>
-                  <Td>
-                    {r.a.kind === "arcade" ? (
-                      <Pill tone="wire">arcade</Pill>
-                    ) : (
-                      <>
-                        <span className="font-[family-name:var(--font-mono-src)] text-xs text-[var(--color-muted)]">
-                          M{r.moduleNumber}
-                        </span>{" "}
-                        <span className="text-[.85rem]">{r.moduleTitle}</span>
-                      </>
-                    )}
-                  </Td>
-                  <Td>{GAMES[r.a.game].name}</Td>
-                  <Td className="text-right">{r.questionCount}</Td>
-                  <Td className="text-right">{r.a.kind === "arcade" ? `${r.a.pointsPerRun} pts` : `${r.a.passingScore}%`}</Td>
-                  <Td>{r.a.status === "published" ? <Pill tone="signal">published</Pill> : <Pill>draft</Pill>}</Td>
-                  <Td className="whitespace-nowrap text-[.82rem] text-[var(--color-muted)]">{fmt.format(r.a.createdAt)}</Td>
-                  <Td className="whitespace-nowrap text-[.82rem] text-[var(--color-muted)]">{fmt.format(r.a.updatedAt)}</Td>
-                  <Td className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Link href={`/admin/game-assessments/${r.a.id}?tab=questions`} className="btn btn-ghost px-3 py-1.5 text-[.82rem]">
-                        Edit
-                      </Link>
-                      <Link href={`/admin/game-assessments/${r.a.id}?tab=preview`} className="btn btn-ghost px-3 py-1.5 text-[.82rem]">
-                        Preview
-                      </Link>
-                      {r.a.status === "published" && (
-                        <form action={unpublishAssessment}>
-                          <input type="hidden" name="id" value={r.a.id} />
-                          <input type="hidden" name="from" value="list" />
-                          <SubmitButton className="btn btn-ghost px-3 py-1.5 text-[.82rem]">Unpublish</SubmitButton>
-                        </form>
+              {rows.map((r) => {
+                const game = GAMES[r.a.game];
+                return (
+                  <tr key={r.a.id} className="transition-colors hover:bg-[rgba(255,255,255,.02)]">
+                    <Td className="w-[1%] whitespace-nowrap">
+                      {r.a.kind === "arcade" ? (
+                        <Pill tone="wire">arcade</Pill>
+                      ) : (
+                        <div className="flex items-center gap-3">
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-[var(--color-line)] font-[family-name:var(--font-mono-src)] text-[.8rem] font-semibold text-[var(--color-signal)]">
+                            M{r.moduleNumber}
+                          </span>
+                          <span className="text-[.88rem]">{r.moduleTitle}</span>
+                        </div>
                       )}
-                    </div>
-                  </Td>
-                </tr>
-              ))}
+                    </Td>
+                    <Td className="font-medium">
+                      <Link href={`/admin/game-assessments/${r.a.id}`} className="hover:text-[var(--color-signal)]">
+                        {r.a.title}
+                      </Link>
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <div className="font-medium">{game.name}</div>
+                      <div className="max-w-[22rem] truncate text-[.78rem] text-[var(--color-muted)]" title={game.tagline}>
+                        {game.tagline}
+                      </div>
+                    </Td>
+                    <Td className="whitespace-nowrap text-right">
+                      <span className="font-medium">{r.questionCount}</span>{" "}
+                      <span className="text-[.78rem] text-[var(--color-muted)]">{game.skill ? game.skill.noun : "questions"}</span>
+                    </Td>
+                    <Td className="whitespace-nowrap text-right">
+                      {r.a.kind === "arcade" ? `${r.a.pointsPerRun} pts` : `${r.a.passingScore}%`}
+                    </Td>
+                    <Td>{r.a.status === "published" ? <Pill tone="signal">published</Pill> : <Pill>draft</Pill>}</Td>
+                    <Td className="whitespace-nowrap">
+                      <div className="text-[.85rem]">{fmt.format(r.a.updatedAt)}</div>
+                      <div className="text-[.74rem] text-[var(--color-muted)]">created {fmt.format(r.a.createdAt)}</div>
+                    </Td>
+                    <Td className="w-[1%] whitespace-nowrap text-right">
+                      <div className="flex justify-end gap-2">
+                        <Link href={`/admin/game-assessments/${r.a.id}?tab=questions`} className="btn btn-ghost px-3 py-1.5 text-[.82rem]">
+                          Edit
+                        </Link>
+                        <Link href={`/admin/game-assessments/${r.a.id}?tab=preview`} className="btn btn-ghost px-3 py-1.5 text-[.82rem]">
+                          Preview
+                        </Link>
+                        {r.a.status === "published" && (
+                          <form action={unpublishAssessment}>
+                            <input type="hidden" name="id" value={r.a.id} />
+                            <input type="hidden" name="from" value="list" />
+                            <SubmitButton className="btn btn-ghost px-3 py-1.5 text-[.82rem]">Unpublish</SubmitButton>
+                          </form>
+                        )}
+                      </div>
+                    </Td>
+                  </tr>
+                );
+              })}
             </tbody>
           </Table>
         )}
       </Card>
-    </>
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import { db, gameAssessments, gameQuestions, gameSessions, studentProfiles, audi
 import type { GameAssessment, GameSession } from "@/db/schema";
 import { touchStreak } from "@/lib/gamification";
 import { getSettingInt } from "@/lib/settings";
+import { skillGame } from "@/lib/skill";
 import { GAMES } from "./games";
 
 /* ══════════════════════════════════════════════════════════════
@@ -104,7 +105,7 @@ export async function arcadeGamesFor(userId: number) {
     .where(and(eq(gameAssessments.kind, "arcade"), eq(gameAssessments.status, "published")))
     .orderBy(desc(gameAssessments.publishedAt))
     /* Net CLI games are the final assessment (Assessment task page), not arcade games. */
-    .then((rows) => rows.filter((g) => !GAMES[g.game].terminal));
+    .then((rows) => rows.filter((g) => GAMES[g.game] && !GAMES[g.game].terminal));
   if (games.length === 0) return [];
   const ids = games.map((g) => g.id);
 
@@ -158,7 +159,12 @@ export async function arcadeGamesFor(userId: number) {
   const limit = await dailyScoringRuns();
   const q = new Map(qCounts.map((r) => [r.id, Number(r.n)]));
   /* Net CLI games have objectives instead of questions. */
-  for (const [id, n] of await cliObjectiveCounts(games.filter((g) => GAMES[g.game].terminal).map((g) => g.id))) q.set(id, n);
+  for (const [id, n] of await cliObjectiveCounts(games.filter((g) => GAMES[g.game]?.terminal).map((g) => g.id))) q.set(id, n);
+  /* Skill games have no questions: count the decisions in a run. */
+  for (const g of games) {
+    const sk = skillGame(g.game);
+    if (sk) q.set(g.id, sk.rounds(String((g.settings as Record<string, unknown> | null)?.difficulty ?? "easy")));
+  }
   const m = new Map(mine.map((r) => [r.id, r]));
   const p = new Map(everyone.map((r) => [r.id, Number(r.players)]));
 

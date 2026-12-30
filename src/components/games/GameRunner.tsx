@@ -17,6 +17,7 @@ import TouchControls from "./TouchControls";
 import QuestionOverlay from "./overlays/QuestionOverlay";
 import AnswerBanner, { LETTERS, type WorldFeedback } from "./overlays/AnswerBanner";
 import { GAMES } from "@/lib/game-assessments/games";
+import { skillGame } from "@/lib/skill";
 import { FullscreenOverlay, InterruptOverlay } from "./overlays/FocusOverlays";
 import { ArmedHint, ErrorScreen, Hud, IntroScreen, PauseMenu, ResultsScreen, type GameInfoProps } from "./overlays/Screens";
 import { exitPageFullscreen, fullscreenElement, useGameFocusGuard } from "./useGameFocusGuard";
@@ -58,7 +59,10 @@ export default function GameRunner({
   exitHref,
   terminal = null,
   cliChoice,
+  skill = null,
 }: {
+  /* Skill games: no questions; the scene logs decisions, the server grades them. */
+  skill?: { noun: string; short: string; touch?: boolean; typing?: boolean } | null;
   /* Net CLI final assessment: the level / topology the student picked. */
   cliChoice?: { variant: number | null; level: string | null; topology?: string | null };
   /* Net CLI: a terminal with objectives replaces the Phaser world. */
@@ -159,13 +163,20 @@ export default function GameRunner({
   const term = terminal ? (cliRun ?? terminal) : null;
   const [cliMet, setCliMet] = useState(0);
   const cliSaveTimer = useRef<number | null>(null);
-  const logArg = () => (terminal ? cliLog.current : undefined);
+  const logArg = () => (terminal || skill ? cliLog.current : undefined);
+  /* Skill games: decisions made so far (the log's "d:" header doesn't count). */
+  const [skillDone, setSkillDone] = useState(0);
+  const bootSeed = useRef<string | null>(null);
 
   /* Latest values for event handlers registered once. */
   const live = useRef({ phase, question, pauseMenu, world });
   live.current = { phase, question, pauseMenu, world };
   const doneRef = useRef<Record<string, boolean>>({});
-  const total = term ? term.objectives.length : (session?.slots.length ?? initialSlots.length);
+  const total = term
+    ? term.objectives.length
+    : skill
+      ? skillGame(game)?.rounds(difficulty ?? "easy") ?? requiredCount
+      : (session?.slots.length ?? initialSlots.length);
 
   useEffect(() => {
     preloadSounds();
@@ -263,7 +274,9 @@ export default function GameRunner({
     (s: SessionPayload) => {
       /* New session, no game yet, or the questions moved since the world was drawn. */
       const sameSlots = JSON.stringify(bootSlots.current) === JSON.stringify(s.slots);
-      const remount = sessionRef.current !== null || !hasGameRef.current || !sameSlots;
+      /* A skill game's world is built from the session id, so it needs this session's. */
+      const reseed = Boolean(skill) && bootSeed.current !== s.sessionId;
+      const remount = sessionRef.current !== null || !hasGameRef.current || !sameSlots || reseed;
       sessionRef.current = s.sessionId;
       setSession(s);
       setDone(Object.fromEntries(s.done.map((d) => [d.anchor, d.correct])));
@@ -275,6 +288,7 @@ export default function GameRunner({
       setResult(null);
       setOverlayError(null);
       cliLog.current = s.cliLog ?? [];
+      setSkillDone((s.cliLog ?? []).filter((l) => /^\d{1,3}:/.test(l)).length);
       setLives(maxLives); // a new session starts with full hearts
       livesRef.current = maxLives;
       setOutOfLives(false);
@@ -283,7 +297,8 @@ export default function GameRunner({
         setCliStart(s.cliLog ?? []);
         if (s.cli) setCliRun({ objectives: s.cli.objectives, briefing: s.cli.briefing, topology: s.cli.topology });
         bootSlots.current = s.slots;
-        setBoot((b) => ({ ...b, slots: s.slots, done: s.done }));
+        bootSeed.current = s.sessionId;
+        setBoot((b) => ({ ...b, slots: s.slots, done: s.done, seed: s.sessionId, log: s.cliLog ?? [] }));
         setGameKey((k) => k + 1);
       } else {
         for (const d of s.done) bridge.emit("mark-done", d);
@@ -587,6 +602,19 @@ export default function GameRunner({
         freeze();
       }
     });
+    /* Skill games: each decision is logged, and saved every so often so a
+       reload or a lost tab still scores what was played. */
+    const offLog = bridge.on("log", ({ entry }) => {
+      if (live.current.phase !== "playing" || !sessionRef.current) return;
+      if (typeof entry !== "string" || entry.length > 40) return;
+      cliLog.current = [...cliLog.current, entry];
+      if (/^\d{1,3}:/.test(entry)) setSkillDone((n) => n + 1);
+      if (cliSaveTimer.current) window.clearTimeout(cliSaveTimer.current);
+      cliSaveTimer.current = window.setTimeout(() => {
+        const sid = sessionRef.current;
+        if (sid && live.current.phase === "playing") void saveGameCliLog(sid, cliLog.current);
+      }, 1200);
+    });
     const offStatus = bridge.on("status", ({ text }) => setSceneStatus(text));
     const offProgress = bridge.on("progress", (p) => setSceneProgress(p));
     const offComplete = bridge.on("complete", () => {
@@ -596,6 +624,7 @@ export default function GameRunner({
     });
     return () => {
       offInteract();
+      offLog();
       offAnswer();
       offHurt();
       offSfx();
@@ -610,7 +639,7 @@ export default function GameRunner({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "p" && e.key !== "P") return;
-      if (terminal) return; // P is a letter you type in the terminal; use the pause button
+      if (terminal || skill?.typing) return; // P is a letter you type in the terminal; use the pause button
       const l = live.current;
       if (l.phase !== "playing" || l.question || guardStateRef.current !== "playing") return;
       setPauseMenu((open) => {
@@ -624,7 +653,7 @@ export default function GameRunner({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [freeze, unfreezeIfIdle, terminal]);
+  }, [freeze, unfreezeIfIdle, terminal, skill?.typing]);
 
   /* Timer display + time-up. */
   useEffect(() => {
@@ -683,7 +712,7 @@ export default function GameRunner({
 
   /* ───────────── render ───────────── */
 
-  const answered = terminal ? cliMet : Object.keys(done).length;
+  const answered = terminal ? cliMet : skill ? skillDone : Object.keys(done).length;
   const paused = guard.state === "fullscreen-lost" || guard.state === "interrupted";
   const showGame = gameKey > 0 && phase !== "intro";
 
@@ -743,6 +772,7 @@ export default function GameRunner({
             progress={sceneProgress}
             required={endsWhen === "goal" || terminal ? total : Math.min(requiredCount, total)}
             terminal={Boolean(terminal)}
+            unit={skill?.short}
             lives={lives}
             maxLives={maxLives}
             onFinish={() => {
@@ -755,7 +785,7 @@ export default function GameRunner({
               setPauseMenu(true);
             }}
           />
-          {touch && !terminal && <TouchControls bridge={bridge} disabled={Boolean(question) || pauseMenu || paused || phase !== "playing"} />}
+          {touch && !terminal && (!skill || skill.touch) && <TouchControls bridge={bridge} disabled={Boolean(question) || pauseMenu || paused || phase !== "playing"} />}
         </>
       )}
 
@@ -763,7 +793,14 @@ export default function GameRunner({
 
       {phase === "intro" && (
         <IntroScreen
-          info={{ ...info, fullscreenSupported: guard.supported, lives: maxLives, howTo: HOW_TO[game], inWorld: Boolean(GAMES[game].inWorldAnswers) }}
+          info={{
+            ...info,
+            questionCount: skill ? total : info.questionCount,
+            fullscreenSupported: guard.supported,
+            lives: maxLives,
+            howTo: HOW_TO[game],
+            inWorld: Boolean(GAMES[game].inWorldAnswers),
+          }}
           busy={busy}
           error={introError}
           onStart={() => void onStart()}
@@ -850,7 +887,7 @@ export default function GameRunner({
       )}
 
       {phase === "results" && result && (
-        <ResultsScreen terminal={Boolean(terminal)} outOfLives={outOfLives} title={info.title} result={result} busy={busy} onRetry={() => void retry()} onExit={() => void leave()} />
+        <ResultsScreen terminal={Boolean(terminal)} skill={skill} outOfLives={outOfLives} title={info.title} result={result} busy={busy} onRetry={() => void retry()} onExit={() => void leave()} />
       )}
 
       {fatal && <ErrorScreen message={fatal} onExit={() => void leave()} />}

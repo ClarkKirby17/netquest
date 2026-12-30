@@ -189,6 +189,237 @@ export const SONGS: Record<AssessmentGame, Song> = {
     drums: "k...h.s.k.k.h.s.",
     level: 0.7,
   },
+  /* MAC Table Rush: busy switch-room groove, E minor. Em – C – G – D */
+  "mac-table-rush": {
+    bpm: 132,
+    leadWave: "square",
+    lead:
+      "E5 . G5 . B5 . G5 . E5 . B4 . E5 . G5 . | C5 . E5 . G5 . E5 . C5 . G4 . C5 . E5 . | " +
+      "D5 . G5 . B5 . D6 . B5 . G5 . D5 . G5 . | F#5 . A5 . D6 - - . A5 . F#5 . D5 . . .",
+    chords: ["E2", "C2", "G1", "D2"],
+    bass: "pulse",
+    drums: "k.h.s.h.k.k.s.h.",
+    level: 0.75,
+  },
+  /* Net Strike: driving run-and-gun march, A minor. Am – F – G – E */
+  "net-strike": {
+    bpm: 150,
+    leadWave: "square",
+    lead:
+      "A4 . A4 . C5 . E5 . A5 - G5 . E5 . C5 . | F4 . A4 . C5 . F5 . A5 - G5 . F5 . C5 . | " +
+      "G4 . B4 . D5 . G5 . B5 - A5 . G5 . D5 . | E5 . G#5 . B5 . E6 - - . D6 . B5 . G#5 .",
+    chords: ["A1", "F1", "G1", "E1"],
+    bass: "drive",
+    drums: "k.h.s.h.k.k.s.hk",
+  },
+  /* Console Quest: a dungeon march, minor and steady. Dm – Bb – C – A */
+  "console-quest": {
+    bpm: 132,
+    leadWave: "triangle",
+    lead:
+      "D5 . A4 . D5 E5 F5 . E5 . D5 . C5 . A4 . | Bb4 . F4 . Bb4 C5 D5 . C5 . Bb4 . A4 . F4 . | " +
+      "C5 . G4 . C5 D5 E5 . G5 . F5 . E5 . C5 . | A4 . C#5 . E5 . A5 - G5 . E5 . C#5 . A4 .",
+    chords: ["D1", "A#0", "C1", "A0"],
+    bass: "drive",
+    drums: "k...s..kk...s...",
+  },
+  /* Stack Drop: quick rising arpeggios, an original tune. Am – F – G – E */
+  "stack-drop": {
+    bpm: 150,
+    leadWave: "square",
+    lead:
+      "A4 . C5 E5 A5 . G5 E5 C5 . E5 . A4 . . . | F4 . A4 C5 F5 . E5 C5 A4 . C5 . F4 . . . | " +
+      "G4 . B4 D5 G5 . F5 D5 B4 . D5 . G4 . . . | E4 . G#4 B4 E5 . D5 B4 G#4 . B4 . E5 - - .",
+    chords: ["A0", "F0", "G0", "E0"],
+    bass: "drive",
+    drums: "k.h.s.h.k.h.s.hh",
+  },
+  /* Signal Racer: a driving synth line, sunset-highway mood. Em – C – G – D */
+  "signal-racer": {
+    bpm: 140,
+    leadWave: "sawtooth",
+    lead:
+      "E5 . B4 . E5 . G5 . F#5 . E5 . B4 . . . | C5 . G4 . C5 . E5 . D5 . C5 . G4 . . . | " +
+      "G4 . D5 . G5 . B5 . A5 . G5 . D5 . . . | D5 . F#5 . A5 . D6 . C#6 . A5 . F#5 . E5 .",
+    chords: ["E1", "C1", "G0", "D1"],
+    bass: "drive",
+    drums: "k.h.s.hkk.h.s.h.",
+  },
+  /* Bit Blaster: bright space-arcade bleeps, in a hurry. Cm – Ab – Bb – G */
+  "bit-blaster": {
+    bpm: 168,
+    leadWave: "square",
+    lead:
+      "C5 G5 C6 G5 Eb5 G5 C6 . D6 . C6 . Bb5 . G5 . | Ab4 Eb5 Ab5 Eb5 C5 Eb5 Ab5 . Bb5 . Ab5 . G5 . Eb5 . | " +
+      "Bb4 F5 Bb5 F5 D5 F5 Bb5 . C6 . Bb5 . Ab5 . F5 . | G4 D5 G5 D5 B4 D5 G5 . B5 - - . D6 - - .",
+    chords: ["C1", "G#0", "A#0", "G0"],
+    bass: "drive",
+    drums: "k.hhs.hhk.hhs.hh",
+  },
+  /* Cable Crew: a busy, bouncy work-shift groove. F – Dm – Bb – C */
+  "cable-crew": {
+    bpm: 128,
+    leadWave: "triangle",
+    lead:
+      "F5 . A5 C6 . A5 G5 F5 . . C5 F5 G5 A5 . . | D5 . F5 A5 . F5 E5 D5 . . A4 D5 E5 F5 . . | " +
+      "Bb4 . D5 F5 . D5 C5 Bb4 . . F5 . E5 D5 . . | C5 . E5 G5 . E5 F5 G5 A5 . G5 . E5 - - .",
+    chords: ["F1", "D1", "A#0", "C1"],
+    bass: "walk",
+    drums: "k.h.s.hkk.h.s.h.",
+  },
+  /* Broadcast Bomber: a bouncy chiptune march for a maze. Am – F – C – G */
+  "arp-bomber": {
+    bpm: 150,
+    leadWave: "square",
+    lead:
+      "A4 . C5 E5 . C5 A4 . E5 . D5 C5 B4 . . . | F4 . A4 C5 . A4 F4 . C5 . B4 A4 G4 . . . | " +
+      "C5 . E5 G5 . E5 C5 . G5 . F5 E5 D5 . . . | G4 . B4 D5 . B4 G4 . D5 . E5 F5 G5 - - .",
+    chords: ["A0", "F0", "C1", "G0"],
+    bass: "drive",
+    drums: "k.h.s.h.k.k.s.hh",
+  },
+  /* Binary of the Dead: a creepy, driving minor-key groove. Em – C – Am – B */
+  "binary-dead": {
+    bpm: 132,
+    leadWave: "sawtooth",
+    lead:
+      "E4 . G4 . B4 . E5 . D#5 . B4 . G4 . F#4 . | C4 . E4 . G4 . C5 . B4 . G4 . E4 . D4 . | " +
+      "A3 . C4 . E4 . A4 . G#4 . E4 . C4 . B3 . | B3 . D#4 . F#4 . B4 - - . A4 . F#4 . D#4 .",
+    chords: ["E1", "C1", "A0", "B0"],
+    bass: "drive",
+    drums: "k...s..kk...s.h.",
+  },
+  /* Packet Courier: a sunny, bouncy driving tune. C – Am – F – G */
+  "packet-courier": {
+    bpm: 140,
+    leadWave: "square",
+    lead:
+      "E5 . G5 . C6 . G5 E5 D5 . E5 . C5 . . . | E5 . A5 . C6 . A5 E5 D5 . C5 . A4 . . . | " +
+      "F5 . A5 . C6 . A5 F5 E5 . F5 . A5 . . . | G5 . B5 . D6 . B5 G5 F5 . E5 . D5 - - .",
+    chords: ["C1", "A0", "F0", "G0"],
+    bass: "walk",
+    drums: "k.h.s.hkk.h.s.h.",
+  },
+  /* Night Shift: a slow, uneasy music-box loop, very quiet. Am – F – Dm – E */
+  "night-shift": {
+    bpm: 72,
+    leadWave: "triangle",
+    lead:
+      "A5 - . . C6 - . . E5 - - - . . . . | F5 - . . A5 - . . C6 - - - . . . . | " +
+      "D5 - . . F5 - . . A5 - - - . . . . | E5 - . . G#5 - . . B5 - - - . . . .",
+    chords: ["A1", "F1", "D1", "E1"],
+    bass: "drone",
+    drums: "k...............",
+    level: 0.45,
+  },
+  /* Net Defense: a tense march, building to each wave. Em – C – D – B */
+  "net-defense": {
+    bpm: 118,
+    leadWave: "square",
+    lead:
+      "E5 . . E5 G5 . B5 . A5 . G5 . F#5 . . . | E5 . . E5 G5 . C6 . B5 . A5 . G5 . . . | " +
+      "F#5 . . F#5 A5 . D6 . C6 . B5 . A5 . . . | B5 - . . A5 . G5 . F#5 . D#5 . B4 . . .",
+    chords: ["E1", "C1", "D1", "B0"],
+    bass: "octaves",
+    drums: "k..hs.h.k.khs.h.",
+    level: 0.75,
+  },
+  /* Frame Slicer: a fast, bright arcade beat. Cm – Ab – Bb – G */
+  "frame-slicer": {
+    bpm: 148,
+    leadWave: "square",
+    lead:
+      "C5 . G5 . C6 . G5 . D#5 . G5 . C6 . D#6 . | G#4 . C5 . D#5 . G#5 . D#5 . C5 . G#4 . C5 . | " +
+      "A#4 . D5 . F5 . A#5 . F5 . D5 . A#4 . D5 . | G4 . B4 . D5 . G5 . D5 - - - . . . .",
+    chords: ["C1", "G#0", "A#0", "G0"],
+    bass: "octaves",
+    drums: "k.hsk.hsk.hsk.hs",
+    level: 0.7,
+  },
+  /* Route Architect: a calm, focused builder groove. Am – F – C – G */
+  "route-architect": {
+    bpm: 104,
+    leadWave: "triangle",
+    lead:
+      "A4 . C5 . E5 . . . D5 . C5 . B4 . . . | F4 . A4 . C5 . . . E5 . D5 . C5 . . . | " +
+      "C5 . E5 . G5 . . . F5 . E5 . D5 . . . | G4 . B4 . D5 . G5 . D5 - - - . . . .",
+    chords: ["A0", "F0", "C1", "G0"],
+    bass: "octaves",
+    drums: "k...h...s...h.h.",
+    level: 0.6,
+  },
+  /* Hop Runner: a driving synthwave run. Em – C – G – D */
+  "hop-runner": {
+    bpm: 128,
+    leadWave: "sawtooth",
+    lead:
+      "E5 . G5 . B5 . G5 . E5 . B5 . D6 . B5 . | C5 . E5 . G5 . E5 . C5 . G5 . C6 . G5 . | " +
+      "D5 . G5 . B5 . G5 . D5 . G5 . B5 . D6 . | D5 . F#5 . A5 . D6 . A5 - - - . . . .",
+    chords: ["E1", "C1", "G0", "D1"],
+    bass: "octaves",
+    drums: "k.h.s.h.k.h.s.hs",
+    level: 0.7,
+  },
+  /* Switch Rush: a busy, driving electro beat. Dm – Bb – C – A */
+  "switch-rush": {
+    bpm: 138,
+    leadWave: "sawtooth",
+    lead:
+      "D5 . F5 . A5 . F5 . D5 . F5 . A5 . C6 . | A#4 . D5 . F5 . D5 . A#4 . D5 . F5 . A5 . | " +
+      "C5 . E5 . G5 . E5 . C5 . E5 . G5 . C6 . | A4 . C#5 . E5 . A5 . E5 - - - . . . .",
+    chords: ["D1", "A#0", "C1", "A0"],
+    bass: "octaves",
+    drums: "k.hsk.hsk.hsk.hs",
+    level: 0.7,
+  },
+  /* Collision Course: a sneaky, ticking spy groove. Am – F – Dm – E */
+  "collision-course": {
+    bpm: 112,
+    leadWave: "square",
+    lead:
+      "A4 . . C5 . . E5 . D5 . C5 . B4 . . . | A4 . . C5 . . F5 . E5 . D5 . C5 . . . | " +
+      "D5 . . F5 . . A5 . G5 . F5 . E5 . . . | E5 . G#5 . B5 . G#5 . E5 - - - . . . .",
+    chords: ["A1", "F1", "D1", "E1"],
+    bass: "octaves",
+    drums: "k.h.s.h.k.khs.h.",
+    level: 0.7,
+  },
+  /* Frame Express: a chugging railway shuffle. G – C – D – G */
+  "frame-express": {
+    bpm: 126,
+    leadWave: "triangle",
+    lead:
+      "G5 . B5 . D6 . B5 . G5 . A5 B5 . . A5 . | C6 . E6 . C6 . G5 . E5 . G5 . . . . . | " +
+      "D5 . F#5 . A5 . F#5 . D5 . E5 F#5 . . A5 . | G5 . D5 . B4 . D5 . G5 - - - . . . .",
+    chords: ["G1", "C1", "D1", "G1"],
+    bass: "walk",
+    drums: "khshkhshkhshkhsh",
+    level: 0.7,
+  },
+  /* Frame Forge: a busy workshop shuffle. Dm – Bb – C – A */
+  "frame-forge": {
+    bpm: 132,
+    leadWave: "square",
+    lead:
+      "D5 . F5 . A5 . F5 . D5 . E5 F5 . . E5 . | D5 . F5 . A#5 . A5 . G5 . F5 . . . . . | " +
+      "E5 . G5 . C6 . G5 . E5 . F5 G5 . . F5 . | E5 . C#5 . E5 . A5 - - - G5 . E5 . . .",
+    chords: ["D1", "A#0", "C1", "A0"],
+    bass: "octaves",
+    drums: "k.h.s.hkk.h.s.hh",
+    level: 0.8,
+  },
+  /* Frame Hero: a driving rock riff at the chart's tempo (120). Em – C – G – D */
+  "frame-hero": {
+    bpm: 120,
+    leadWave: "sawtooth",
+    lead:
+      "E5 . E5 G5 . E5 D5 . B4 . D5 . E5 - - . | C5 . C5 E5 . C5 B4 . G4 . B4 . C5 - - . | " +
+      "G4 . B4 D5 . G5 F#5 . D5 . B4 . D5 - - . | D5 . F#5 A5 . F#5 E5 . D5 . A4 . B4 - - .",
+    chords: ["E1", "C1", "G0", "D1"],
+    bass: "drive",
+    drums: "k.h.s.h.k.kks.h.",
+    level: 0.8,
+  },
   /* Net CLI: quiet lo-fi loop to think to. Am – Dm – G – C */
   "net-cli": {
     bpm: 88,

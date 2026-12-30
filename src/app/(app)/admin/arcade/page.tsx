@@ -79,7 +79,7 @@ export default async function AdminArcadePage({
                       {a.title}
                     </Link>
                     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--color-muted)]">
-                      <span>{questionCount} {GAMES[a.game].terminal ? "objective" : "question"}{questionCount === 1 ? "" : "s"}</span>
+                      <span>{GAMES[a.game].skill ? `${questionCount} ${GAMES[a.game].skill!.noun} per run` : `${questionCount} ${GAMES[a.game].terminal ? "objective" : "question"}${questionCount === 1 ? "" : "s"}`}</span>
                       <span>up to {a.pointsPerRun} pts</span>
                       <span className="inline-flex items-center gap-1"><Users size={12} /> {Number(s?.players ?? 0)} players</span>
                       <span>{Number(s?.plays ?? 0)} plays</span>

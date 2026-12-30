@@ -5,12 +5,13 @@ const ids = Object.keys(GAMES) as (keyof typeof GAMES)[];
 
 describe("game catalogue", () => {
   it("has every game, all playable", () => {
-    expect([...ids].sort()).toEqual(["bit-breaker", "botnet-boss", "data-center-chase", "door-challenge", "firewall-defense", "net-cli", "network-explorer", "packet-invaders", "packet-jumper", "packet-run", "packet-storm", "ping-pong", "router-racing", "signal-snake", "subnet-maze"]);
+    expect([...ids].sort()).toEqual(["arp-bomber", "binary-dead", "bit-blaster", "bit-breaker", "botnet-boss", "cable-crew", "collision-course", "console-quest", "data-center-chase", "door-challenge", "firewall-defense", "frame-express", "frame-forge", "frame-hero", "frame-slicer", "hop-runner", "mac-table-rush", "net-cli", "net-defense", "net-strike", "network-explorer", "night-shift", "packet-courier", "packet-invaders", "packet-jumper", "packet-run", "packet-storm", "ping-pong", "route-architect", "router-racing", "signal-racer", "signal-snake", "stack-drop", "subnet-maze", "switch-rush"]);
     for (const g of ids) expect(GAMES[g].playable).toBe(true);
   });
 
   it("anchor keys are unique per game", () => {
-    for (const g of ids.filter((x) => !GAMES[x].terminal)) {
+    /* Skill games are graded on play: no question slots. */
+    for (const g of ids.filter((x) => !GAMES[x].terminal && !GAMES[x].skill)) {
       const keys = GAMES[g].anchors(defaultSettings(g)).map((a) => a.key);
       expect(new Set(keys).size).toBe(keys.length);
       expect(keys.length).toBeGreaterThan(0);

@@ -222,7 +222,7 @@ export default function AppShell({
         </header>
 
         <main className="flex-1 px-5 py-8 lg:px-8">
-          <div className="mx-auto max-w-6xl">{children}</div>
+          <div className="mx-auto max-w-6xl has-[[data-wide]]:max-w-none">{children}</div>
         </main>
       </div>
     </div>

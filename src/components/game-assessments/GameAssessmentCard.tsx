@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Check, Clock, Gamepad2, Lock, Play, RotateCcw, X } from "lucide-react";
 import { Pill } from "@/components/ui";
+import { GAMES } from "@/lib/game-assessments/games";
 
 /* Plain, serializable data for the card (built on the server). */
 export type ModuleGameCard = {
@@ -78,7 +79,7 @@ export default function GameAssessmentCard({ game }: { game: ModuleGameCard }) {
           {game.description && <p className="mt-1 text-sm text-[var(--color-muted)]">{game.description}</p>}
 
           <p className="mt-3 font-[family-name:var(--font-mono-src)] text-xs text-[var(--color-muted)]">
-            {game.questionCount} {game.game === "net-cli" ? "objectives" : "questions"} · pass at {game.passingScore}%
+            {game.questionCount} {game.game === "net-cli" ? "objectives" : (GAMES as Record<string, { skill?: { noun: string } } | undefined>)[game.game]?.skill?.noun ?? "questions"} · pass at {game.passingScore}%
             {game.attemptsUsed > 0 && ` · best ${game.bestPercent}%`}
             {` · ${game.maxAttempts === 0 ? `attempts used ${game.attemptsUsed}` : `attempt ${Math.min(game.attemptsUsed, game.maxAttempts)} of ${game.maxAttempts}`}`}
             {game.timeLimitSeconds ? ` · ${Math.round(game.timeLimitSeconds / 60)} min` : ""}

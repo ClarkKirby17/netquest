@@ -29,6 +29,8 @@ export type GameInfoProps = {
   exitLabel?: string;
   /* Net CLI: a terminal with objectives instead of a world with questions. */
   terminal?: boolean;
+  /* Skill games: no questions; scored on what's named here ("frames"). */
+  skill?: { noun: string; short: string; touch?: boolean } | null;
   /* Arcade lives for this run (null: none). */
   lives?: number | null;
   /* This game's controls card. */
@@ -97,7 +99,7 @@ export function IntroScreen({
         {info.description && <p className="mt-2 text-[var(--color-muted)]">{info.description}</p>}
 
         <div className="mt-6 flex flex-wrap gap-2 font-[family-name:var(--font-mono-src)] text-xs text-[var(--color-muted)]">
-          <span className="rounded-full border border-[var(--color-line)] px-3 py-1">{info.questionCount} {info.terminal ? "objectives" : "questions"}</span>
+          <span className="rounded-full border border-[var(--color-line)] px-3 py-1">{info.questionCount} {info.terminal ? "objectives" : info.skill ? info.skill.noun : "questions"}</span>
           {info.arcade ? (
             <>
               <span className="rounded-full border border-[rgba(0,245,160,.35)] px-3 py-1 text-[var(--color-signal)]">
@@ -166,6 +168,8 @@ export function IntroScreen({
         <ul className="mt-6 space-y-1.5 text-sm text-[var(--color-muted)]">
           {info.terminal ? (
             <li>• Your score is the share of objectives your configuration meets when you finish. Mistyped commands never cost points.</li>
+          ) : info.skill ? (
+            <li>• No questions: your score is the share of {info.skill.noun} you handle correctly. Each one has its own timer; letting it run out counts as a miss.</li>
           ) : (
             <>
               <li>• Your score comes from your answers. Moving around never costs you points.</li>
@@ -254,10 +258,13 @@ export function Hud({
   onPause,
   onFinish,
   terminal = false,
+  unit,
   lives = null,
   maxLives = null,
 }: {
   terminal?: boolean;
+  /* Skill games: what the counter counts ("FRAMES"); no points shown. */
+  unit?: string;
   /* Arcade lives: hearts left and the most there can be (null: no lives). */
   lives?: number | null;
   maxLives?: number | null;
@@ -310,10 +317,10 @@ export function Hud({
       <div className="pointer-events-auto flex items-center gap-2">
         <div className="rounded-[12px] border border-[var(--color-line)] bg-[rgba(7,13,22,.82)] px-3 py-2 font-[family-name:var(--font-mono-src)] text-xs backdrop-blur-sm" aria-live="polite">
           {lives !== null && maxLives !== null && <Hearts lives={lives} max={maxLives} />}
-          <span className="text-[var(--color-muted)]">{terminal ? "OBJ " : "Q "}</span>{answered}/{total}
+          <span className="text-[var(--color-muted)]">{unit ? `${unit} ` : terminal ? "OBJ " : "Q "}</span>{answered}/{total}
           {required < total && <span className="text-[var(--color-muted)]"> (need {required})</span>}
           {status && <span className="ml-3">{status}</span>}
-          {!terminal && (
+          {!terminal && !unit && (
             <>
               <span className="ml-3 text-[var(--color-muted)]">PTS </span>{points}
             </>
@@ -521,9 +528,11 @@ export function ResultsScreen({
   onRetry,
   onExit,
   terminal = false,
+  skill = null,
   outOfLives = false,
 }: {
   terminal?: boolean;
+  skill?: { noun: string; short: string; touch?: boolean } | null;
   outOfLives?: boolean;
   title: string;
   result: GameResult;
@@ -556,12 +565,27 @@ export function ResultsScreen({
 
         <div className="mt-6 font-[family-name:var(--font-display-src)] text-6xl font-bold nq-count-up">{result.percent}%</div>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          {result.score} of {result.maxScore} {terminal ? "objectives" : "points"} · pass mark {result.passingScore}%
+          {result.score} of {result.maxScore} {terminal ? "objectives" : skill ? `${skill.noun} right` : "points"} · pass mark {result.passingScore}%
           {result.status === "expired" && " · time ran out"}
           {outOfLives && " · out of lives"}
         </p>
 
-        {terminal ? (
+        {skill ? (
+        <dl className="mt-6 grid grid-cols-3 gap-2 text-sm">
+          <div className="rounded-[12px] border border-[var(--color-line)] p-3">
+            <dt className="text-[var(--color-muted)]">Right</dt>
+            <dd className="mt-1 text-xl font-bold text-[var(--color-signal)]">{result.correct}</dd>
+          </div>
+          <div className="rounded-[12px] border border-[var(--color-line)] p-3">
+            <dt className="text-[var(--color-muted)]">Wrong</dt>
+            <dd className="mt-1 text-xl font-bold text-[var(--color-warn)]">{result.incorrect}</dd>
+          </div>
+          <div className="rounded-[12px] border border-[var(--color-line)] p-3">
+            <dt className="text-[var(--color-muted)]">Missed</dt>
+            <dd className="mt-1 text-xl font-bold">{result.unanswered}</dd>
+          </div>
+        </dl>
+        ) : terminal ? (
         <dl className="mt-6 grid grid-cols-2 gap-2 text-sm">
           <div className="rounded-[12px] border border-[var(--color-line)] p-3">
             <dt className="text-[var(--color-muted)]">Objectives met</dt>
@@ -613,7 +637,7 @@ export function ResultsScreen({
               </div>
             ) : (
               <div className="text-[var(--color-muted)]">
-                No points this run. {terminal ? "Meet more objectives to score." : "Answer more questions correctly to score."}
+                No points this run. {terminal ? "Meet more objectives to score." : skill ? `Handle more ${skill.noun} correctly to score.` : "Answer more questions correctly to score."}
               </div>
             )}
           </div>

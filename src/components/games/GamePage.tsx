@@ -11,6 +11,7 @@ import { cliScenario, cliVariants, hasLevels, levelOf, variantsOfLevel } from "@
 import { CLI_LEVELS, CLI_TOPOLOGIES, isCliLevel, isCliTopology } from "@/lib/cli-levels";
 import { isFinalTask, maxPointsFor } from "@/lib/game-assessments/final";
 import { adminHomeFor } from "@/lib/game-assessments/admin-paths";
+import { skillGame } from "@/lib/skill";
 import GameRunner from "./GameRunner";
 
 type Props = {
@@ -146,6 +147,45 @@ export default async function GamePage({ game, params, searchParams }: Props) {
           maxPoints: levelled ? (await maxPointsFor(a, shown)) : maxPoints,
           exitLabel,
           terminal: true,
+        }}
+      />
+    );
+  }
+
+  /* Skill games (MAC Table Rush…): no questions, the play is graded. */
+  const skill = GAMES[a.game].skill;
+  const sk = skillGame(a.game);
+  if (skill && sk) {
+    const rounds = sk.rounds(String(settings.difficulty ?? "easy"));
+    return (
+      <GameRunner
+        game={a.game}
+        assessmentId={a.id}
+        preview={preview}
+        autostart={sp.autostart === "1"}
+        settings={settings}
+        initialSlots={[]}
+        freeRestarts={a.freeRestarts}
+        endsWhen="goal"
+        requiredCount={rounds}
+        exitHref={exitHref}
+        skill={skill}
+        info={{
+          title: a.title,
+          gameName: GAMES[a.game].name,
+          description: a.description,
+          instructions: a.instructions,
+          passingScore: a.passingScore,
+          questionCount: rounds,
+          maxAttempts: a.maxAttempts,
+          attemptsUsed,
+          timeLimitSeconds: a.timeLimitSeconds,
+          requireFullscreen: a.requireFullscreen,
+          preview,
+          arcade,
+          maxPoints,
+          exitLabel,
+          skill,
         }}
       />
     );

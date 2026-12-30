@@ -12,6 +12,7 @@ import { isCliLevel, isCliTopology, scenarioList } from "@/lib/cli-levels";
 import { awardScorePoints, checkCertificateBadge, finalUnlocked, isFinalTask, type ScorePoints } from "./final";
 import { checkSpeedRecord } from "@/lib/speed";
 import { afterGradedRun } from "./notices";
+import { skillGame } from "@/lib/skill";
 import { cleanLog } from "@/lib/cli-sim";
 import { awardArcadeRun, type ArcadeRunResult } from "./arcade";
 import {
@@ -200,7 +201,11 @@ export async function moduleGameFor(userId: number, moduleId: number) {
   });
   if (!a) return null;
 
-  const questionCount = isTerminal(a) ? (await cliObjectiveCounts([a.id])).get(a.id) ?? 0 : (await activeQuestions(a.id)).length;
+  const questionCount = isTerminal(a)
+    ? (await cliObjectiveCounts([a.id])).get(a.id) ?? 0
+    : isSkill(a)
+      ? skillGame(a.game)!.rounds(String((a.settings as Record<string, unknown> | null)?.difficulty ?? "easy"))
+      : (await activeQuestions(a.id)).length;
   const card = (await modulesForStudent(userId)).find((m) => m.id === moduleId);
   const unlocked = Boolean(card && card.state !== "locked" && card.lessonsComplete);
   const state = await studentState(userId, a);
@@ -226,7 +231,18 @@ export type ModuleGame = NonNullable<Awaited<ReturnType<typeof moduleGameFor>>>;
 
 /* ──────────────────────────── sessions ──────────────────────────── */
 
-const isTerminal = (a: GameAssessment) => Boolean(GAMES[a.game].terminal);
+const isTerminal = (a: GameAssessment) => Boolean(GAMES[a.game]?.terminal);
+/* Skill games (MAC Table Rush…): no questions; the play itself is graded. */
+const isSkill = (a: GameAssessment) => Boolean(GAMES[a.game]?.skill && skillGame(a.game));
+/* Games that send a log (typed commands, or decisions) instead of answers. */
+const usesLog = (a: GameAssessment) => isTerminal(a) || isSkill(a);
+
+/** Grade a skill game's run: rebuilt from the session id, scored on the logged decisions. */
+function gradeSkill(s: GameSession, a: GameAssessment, raw: unknown) {
+  const log = cleanLog(raw);
+  const difficulty = String((a.settings as Record<string, unknown> | null)?.difficulty ?? "easy");
+  return { log, score: skillGame(a.game)!.grade(s.id, log, a.passingScore, difficulty) };
+}
 
 async function newSession(
   actor: Actor,
@@ -240,6 +256,8 @@ async function newSession(
        or a random one (within their chosen level, if any). */
     cliVariant = await pickCliVariant(a.id, actor.userId, opts.cli ?? {}, a);
     if ((await cliScenario(a, cliVariant)).objectives.length === 0) throw new GameError("empty", "This game has no objectives yet.");
+  } else if (isSkill(a)) {
+    /* Skill game: nothing to place; the run is built from the session id. */
   } else {
     const questions = await activeQuestions(a.id);
     placement = await placementFor(a, questions);
@@ -719,10 +737,15 @@ async function closeSession(
     const graded = gradeCli((await cliScenario(a, s.cliVariant)).objectives, cliLog ?? s.cliLog ?? [], a.passingScore);
     score = graded.score;
     log = graded.log;
+  } else if (isSkill(a)) {
+    const graded = gradeSkill(s, a, cliLog ?? s.cliLog ?? []);
+    score = graded.score;
+    log = graded.log;
   }
 
   /* An expired session with nothing answered isn't held against anyone. */
-  const counts = status === "expired" ? (log ? log.length > 0 : answers.length > 0) : true;
+  const acted = log ? log.filter((l) => !l.startsWith("d:")).length : answers.length;
+  const counts = status === "expired" ? acted > 0 : true;
 
   const [closed] = await db
     .update(gameSessions)
@@ -814,7 +837,9 @@ async function resultFor(
     score ??
     (isTerminal(a)
       ? gradeCli((await cliScenario(a, s.cliVariant)).objectives, s.cliLog ?? [], a.passingScore).score
-      : scoreSession(
+      : isSkill(a)
+        ? gradeSkill(s, a, s.cliLog ?? []).score
+        : scoreSession(
           await snapshotQuestions(s),
           await db.select().from(gameSessionAnswers).where(eq(gameSessionAnswers.sessionId, s.id)),
           a.passingScore
@@ -905,7 +930,7 @@ async function expireStale(userId: number, a: GameAssessment) {
 export async function timeUp(actor: Actor, sessionId: string, cliLog?: unknown) {
   const { s, a } = await liveSession(actor, sessionId);
   if (!overTime(s, a, Date.now() + GRACE_MS)) {
-    if (cliLog !== undefined && isTerminal(a)) await saveLog(s.id, cliLog);
+    if (cliLog !== undefined && usesLog(a)) await saveLog(s.id, cliLog);
     return { finished: false as const, timing: timingOf(s, a) };
   }
   return { finished: true as const, result: await closeSession(s, a, "completed", cliLog) };
@@ -926,7 +951,7 @@ async function saveLog(sessionId: string, raw: unknown) {
  */
 export async function saveCliLog(actor: Actor, sessionId: string, cliLog: unknown) {
   const { s, a } = await liveSession(actor, sessionId);
-  if (!isTerminal(a)) throw new GameError("bad_request", "This game doesn't take commands.");
+  if (!usesLog(a)) throw new GameError("bad_request", "This game doesn't take commands.");
   if (s.pausedAt) throw new GameError("paused", "The game is paused.");
   await saveLog(s.id, cliLog);
   return { saved: true };

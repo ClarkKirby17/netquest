@@ -56,6 +56,8 @@ export type BridgeEvents = {
   sfx: { name: GameSound };
   /* The player picked an answer object in the world. */
   answer: { anchor: string; questionId: number; choiceId: number };
+  /* Skill games: one decision for the server to grade (e.g. "4:F"). */
+  log: { entry: string };
   /* React → Phaser */
   /* Spawn these answers in the world (the question banner is React's). */
   question: WorldQuestion;
@@ -116,6 +118,10 @@ export type BootConfig = {
   /* Arcade games with lives: the page keeps the hearts and ends the run at 0.
      Scenes then skip their own "lives refill" / "reboot" safety nets. */
   lives?: number | null;
+  /* Skill games: the session id (the run is built from it) and the
+     decisions already logged (a reload continues from there). */
+  seed?: string;
+  log?: string[];
 };
 
 /* The slice of Phaser.Game the React side uses. */

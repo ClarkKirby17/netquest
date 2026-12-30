@@ -7,6 +7,7 @@ import { requireRole } from "@/lib/guard";
 import {
   assessmentForEditor, moduleOptions, publishProblems, type EditorQuestion,
 } from "@/lib/game-assessments/admin";
+import { skillGame } from "@/lib/skill";
 import { GAMES, QUESTION_TYPE_LABEL } from "@/lib/game-assessments/games";
 import { Card, CardHead, PageHead, Pill, Empty } from "@/components/ui";
 import { FlashBanner } from "@/components/game-assessments/FlashBanner";
@@ -54,8 +55,11 @@ export async function GameAssessmentEditorView({ params, searchParams }: EditorP
   const tab: Tab = (TABS.map((t) => t[0]) as string[]).includes(sp.tab ?? "") ? (sp.tab as Tab) : "details";
   const terminal = Boolean(GAMES[a.game].terminal);
   const problems = publishProblems({ game: a.game, passingScore: a.passingScore, settings, questions, cliObjectiveCount: cliObjectives.length });
-  const itemCount = terminal ? cliObjectives.length : questions.length;
-  const itemWord = terminal ? "objective" : "question";
+  const skill = info.skill ?? null;
+  /* Skill games: decisions per run at the game's difficulty setting. */
+  const skillRounds = skill ? skillGame(a.game)?.rounds(String(settings.difficulty ?? "easy")) ?? 0 : 0;
+  const itemCount = terminal ? cliObjectives.length : skill ? skillRounds : questions.length;
+  const itemWord = terminal ? "objective" : skill ? skill.noun.replace(/s$/, "") : "question";
   const published = a.status === "published";
   const totalPoints = questions.reduce((n, q) => n + q.points, 0);
 
@@ -147,7 +151,7 @@ export async function GameAssessmentEditorView({ params, searchParams }: EditorP
                 : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-text)]")
             }
           >
-            {key === "questions" && terminal ? "Objectives" : label}
+            {key === "questions" && terminal ? "Objectives" : key === "questions" && skill ? "Scoring" : label}
             {key === "questions" && <span className="ml-1.5 text-xs opacity-70">{itemCount}</span>}
           </Link>
         ))}
@@ -228,7 +232,17 @@ export async function GameAssessmentEditorView({ params, searchParams }: EditorP
         <ObjectivesTab assessmentId={a.id} objectives={cliObjectives} />
       )}
 
-      {tab === "questions" && !terminal && (
+      {tab === "questions" && skill && (
+        <Card className="p-5">
+          <h2 className="text-[.95rem] font-semibold">No questions needed</h2>
+          <p className="mt-1 max-w-prose text-sm text-[var(--color-muted)]">
+            {info.name} is graded on play. Every run is built fresh for the student, and their score is the share of {skill.noun} they
+            handled correctly. Set the pass mark, attempts and time limit in Settings, then publish.
+          </p>
+        </Card>
+      )}
+
+      {tab === "questions" && !terminal && !skill && (
         <QuestionsTab
           assessmentId={a.id}
           game={a.game}
@@ -252,6 +266,7 @@ export async function GameAssessmentEditorView({ params, searchParams }: EditorP
           realGame={info.playable}
           objectives={terminal ? cliObjectives.map((o) => o.label) : null}
           cliPicks={terminal ? cliPreviewPicks(a) : null}
+          skill={skill ? { noun: skill.noun, rounds: skillRounds } : null}
         />
       )}
     </>
@@ -496,8 +511,10 @@ function cliPreviewPicks(a: { id: number; game: string; cliScenarios: unknown })
 }
 
 function PreviewTab({
-  title, description, instructions, passingScore, maxAttempts, timeLimitSeconds, gameName, questions, previewHref, realGame, objectives, cliPicks,
+  title, description, instructions, passingScore, maxAttempts, timeLimitSeconds, gameName, questions, previewHref, realGame, objectives, cliPicks, skill = null,
 }: {
+  /* Skill games: no questions; graded on what the player does. */
+  skill?: { noun: string; rounds: number } | null;
   cliPicks?: { label: string; levels: { label: string; href: string }[] }[] | null;
   objectives: string[] | null;
   previewHref: string;
@@ -520,7 +537,7 @@ function PreviewTab({
           <p className="mt-0.5 text-xs text-[var(--color-muted)]">{gameName}</p>
           {description && <p className="mt-2 text-sm text-[var(--color-muted)]">{description}</p>}
           <p className="mt-3 font-[family-name:var(--font-mono-src)] text-xs text-[var(--color-muted)]">
-            {objectives ? `${objectives.length} objectives` : `${questions.length} questions`} · pass at {passingScore}% · {maxAttempts === 0 ? "unlimited attempts" : `${maxAttempts} attempt${maxAttempts === 1 ? "" : "s"}`}
+            {skill ? `${skill.rounds} ${skill.noun} per run` : objectives ? `${objectives.length} objectives` : `${questions.length} questions`} · pass at {passingScore}% · {maxAttempts === 0 ? "unlimited attempts" : `${maxAttempts} attempt${maxAttempts === 1 ? "" : "s"}`}
             {timeLimitSeconds ? ` · ${Math.round(timeLimitSeconds / 60)} min` : ""}
           </p>
           {instructions && (
@@ -545,7 +562,7 @@ function PreviewTab({
               ))}
               <p className="text-xs text-[var(--color-muted)]">Each preview picks one of that pair&apos;s sites at random.</p>
             </div>
-          ) : (objectives ? objectives.length : questions.length) > 0 ? (
+          ) : skill || (objectives ? objectives.length : questions.length) > 0 ? (
             <Link href={previewHref} className="btn btn-primary mt-4 w-full justify-center">
               Play preview
             </Link>
@@ -556,13 +573,28 @@ function PreviewTab({
           )}
         </Card>
         <p className="text-xs text-[var(--color-muted)]">
-          Preview runs the real flow with your questions: fullscreen, interruptions, grading and results. Nothing is recorded
-          against students.
+          {skill
+            ? "Preview runs the real flow: fullscreen, interruptions, grading and results. Pick any difficulty on the start screen. Nothing is recorded against students."
+            : "Preview runs the real flow with your questions: fullscreen, interruptions, grading and results. Nothing is recorded against students."}
           {!realGame && ` ${gameName}'s own world isn't built yet, so the preview uses the foundation test room (one glowing object per question).`}
         </p>
       </div>
 
-      {objectives ? (
+      {skill ? (
+        <Card>
+          <CardHead title="How it's graded" sub="No questions: the game itself is the test." />
+          <div className="space-y-3 p-5 text-sm text-[var(--color-muted)]">
+            <p>
+              Every run is built fresh for the student. The score is the share of {skill.noun} they handle correctly, and the server
+              replays their decisions to check them, so the score can&apos;t be faked in the browser.
+            </p>
+            <p>
+              Students pick Easy, Medium or Hard on the start screen. Harder levels add more {skill.noun}, less time for each one and
+              harder cases. The pass mark is the same on every level.
+            </p>
+          </div>
+        </Card>
+      ) : objectives ? (
         <Card>
           <CardHead title="Objectives as students see them" sub="Ticked off live in the terminal as the configuration matches." />
           {objectives.length === 0 ? (

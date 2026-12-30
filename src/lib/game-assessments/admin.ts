@@ -4,6 +4,7 @@ import {
   gameSessions, gameSessionAnswers, gameCliObjectives,
 } from "@/db";
 import type { AssessmentGame } from "@/db/schema";
+import { skillGame } from "@/lib/skill";
 import { GAMES, normalizeSettings } from "./games";
 import { cliObjectiveCounts, cliObjectivesFor } from "./cli";
 import { CLI_LEVELS, CLI_TOPOLOGIES, scenarioList } from "@/lib/cli-levels";
@@ -40,8 +41,13 @@ export async function listAssessments() {
     : [];
   const byId = new Map(counts.map((c) => [c.id, Number(c.n)]));
   /* Net CLI games count objectives instead. */
-  const cliIds = rows.filter((r) => GAMES[r.a.game].terminal).map((r) => r.a.id);
+  const cliIds = rows.filter((r) => GAMES[r.a.game]?.terminal).map((r) => r.a.id);
   for (const [id, n] of await cliObjectiveCounts(cliIds)) byId.set(id, n);
+  /* Skill games: the decisions in one run at their default difficulty. */
+  for (const r of rows) {
+    const sk = skillGame(r.a.game);
+    if (sk) byId.set(r.a.id, sk.rounds(String((r.a.settings as Record<string, unknown> | null)?.difficulty ?? "easy")));
+  }
 
   return rows.map((r) => ({ ...r, questionCount: byId.get(r.a.id) ?? 0 }));
 }
@@ -102,7 +108,7 @@ export async function assessmentForEditor(id: number) {
       x ? [[i + 1, [x.topology ? CLI_TOPOLOGIES[x.topology].label : null, CLI_LEVELS[x.level].label, x.title].filter(Boolean).join(" · ")] as [number, string]] : []
     )
   );
-  const cliObjectives = GAMES[row.a.game].terminal ? await cliObjectivesFor(id, "all", names) : [];
+  const cliObjectives = GAMES[row.a.game]?.terminal ? await cliObjectivesFor(id, "all", names) : [];
   const starterObjectives = cliObjectives.length
     ? new Set(
         (await db.query.gameCliObjectives.findMany({ where: eq(gameCliObjectives.assessmentId, id) }))
@@ -181,6 +187,11 @@ export function publishProblems(a: {
   const info = GAMES[a.game];
   if (!info.playable) {
     problems.push(`${info.name} isn't playable yet. Publishing opens once the game ships, so students can't get stuck on a module.`);
+  }
+  if (info.skill) {
+    /* Graded on play: nothing to add before publishing. */
+    if (a.passingScore < 1 || a.passingScore > 100) problems.push("Passing score must be between 1 and 100.");
+    return problems;
   }
   if (info.terminal) {
     if (!a.cliObjectiveCount) problems.push("Add at least one objective.");

@@ -364,6 +364,26 @@ export const assessmentGameEnum = pgEnum("assessment_game", [
   "ping-pong", // sql/arcade-new-games.sql
   "packet-storm", // sql/arcade-new-games.sql
   "data-center-chase", // sql/arcade-new-games.sql (shown as "Data Center Heist")
+  "mac-table-rush", // sql/mac-table-rush.sql (no questions: graded on play)
+  "net-strike", // sql/module-games-v2-types.sql, then sql/module-01-swap.sql (Module 1)
+  "console-quest", // sql/module-games-all.sql (Module 2)
+  "stack-drop", // sql/module-games-all.sql (Module 3)
+  "signal-racer", // sql/module-games-all.sql (Module 4)
+  "bit-blaster", // sql/module-games-all.sql (Module 5)
+  "cable-crew", // sql/module-games-all.sql (Module 4, replaces Signal Racer)
+  "arp-bomber", // sql/module-games-all.sql (Module 6)
+  "binary-dead", // sql/module-games-all.sql (Module 5, replaces Bit Blaster)
+  "packet-courier", // sql/module-games-all.sql (Module 6, replaces Broadcast Bomber)
+  "frame-hero", // sql/module-games-all.sql (Module 7 draft, replaced by Frame Forge)
+  "frame-forge", // sql/module-games-all.sql (Module 7 draft, replaced by Frame Express)
+  "night-shift", // sql/module-games-all.sql (Module 8)
+  "net-defense", // sql/module-games-all.sql (Module 1, replaces Net Strike)
+  "frame-express", // sql/module-games-all.sql (Module 7 draft, replaced by Collision Course)
+  "collision-course", // sql/module-games-all.sql (Module 7)
+  "switch-rush", // sql/module-games-all.sql (Module 9 draft, replaced by Frame Slicer)
+  "hop-runner", // sql/module-games-all.sql (Module 10 draft, replaced by Route Architect)
+  "route-architect", // sql/module-games-all.sql (Module 10)
+  "frame-slicer", // sql/module-games-all.sql (Module 9)
 ]);
 export const assessmentStatusEnum = pgEnum("assessment_status", ["draft", "published"]);
 /* module = a module's final assessment; arcade = a standalone game on the

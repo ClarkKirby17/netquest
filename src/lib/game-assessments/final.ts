@@ -25,7 +25,7 @@ import { pointsForScore, pointsTopUp } from "./arcade-rules";
 
 /** A Net CLI game that isn't attached to a module = a final assessment task. */
 export const isFinalTask = (a: Pick<GameAssessment, "kind" | "game">) =>
-  a.kind === "arcade" && Boolean(GAMES[a.game].terminal);
+  a.kind === "arcade" && Boolean(GAMES[a.game]?.terminal);
 
 /** Is the final assessment open for this student? */
 export async function finalUnlocked(userId: number) {

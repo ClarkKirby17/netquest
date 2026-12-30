@@ -73,7 +73,7 @@ export default async function TimeBoards({
       .from(gameAssessments)
       .where(and(eq(gameAssessments.kind, "arcade"), eq(gameAssessments.status, "published")))
       .orderBy(asc(gameAssessments.pointsPerRun), asc(gameAssessments.title))
-  ).filter((g) => GAMES[g.game].terminal);
+  ).filter((g) => GAMES[g.game]?.terminal);
   const choices = [
     ...moduleGames.map((g) => ({ id: g.id, label: `M${g.n}` , title: g.title })),
     ...finals.map((g) => ({ id: g.id, label: g.title.replace(/^NET CLI\s*-\s*/i, "CLI "), title: g.title })),
