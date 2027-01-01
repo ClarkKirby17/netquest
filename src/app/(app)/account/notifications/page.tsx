@@ -113,7 +113,7 @@ export default async function NotificationsPage({
               role="tab"
               aria-selected={active}
               className={cn(
-                "rounded-[7px] px-3.5 py-1.5 text-sm transition-colors",
+                "inline-flex min-h-9 items-center rounded-[7px] px-3.5 text-sm transition-colors",
                 active ? "bg-[var(--color-raised)] text-[var(--color-text)]" : "text-[var(--color-muted)] hover:text-[var(--color-text)]"
               )}
             >

@@ -146,7 +146,7 @@ function TimeRow({ rank, name, sub, value, isMe }: { rank: number; name: string;
       <div className="min-w-0 flex-1">
         <p className={cn("truncate font-medium", isMe && "text-[var(--color-signal)]")}>
           {name}
-          {isMe && <span className="ml-2 rounded-full bg-[var(--color-signal)] px-2 py-0.5 text-[.65rem] font-bold text-[var(--color-void)]">You</span>}
+          {isMe && <span className="ml-2 rounded-full bg-[var(--color-signal)] px-2 py-0.5 text-xs font-bold text-[var(--color-void)]">You</span>}
         </p>
         <p className="truncate text-xs text-[var(--color-muted)]">{sub}</p>
       </div>

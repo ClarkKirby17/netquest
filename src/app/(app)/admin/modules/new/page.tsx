@@ -4,9 +4,9 @@ import { createModule } from "../../actions";
 import SubmitButton from "@/components/ui/SubmitButton";
 
 const inputCx =
-  "w-full rounded-[10px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-3.5 py-2.5 text-[.925rem] outline-none transition-colors placeholder:text-[#3d4f6b] focus:border-[var(--color-signal)]";
+  "w-full rounded-[10px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-3.5 py-2.5 text-[.925rem] outline-none transition-colors placeholder:text-[var(--color-faint)] focus:border-[var(--color-signal)]";
 const labelCx =
-  "mb-1.5 block font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-[.14em] text-[var(--color-muted)]";
+  "mb-1.5 block font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]";
 
 export default async function NewModulePage() {
   await requireRole("admin", "superadmin");

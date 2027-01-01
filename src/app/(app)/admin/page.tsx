@@ -50,7 +50,7 @@ export default async function AdminDashboard() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile icon={UserCheck} label="Pending instructors" value={pendingN} tone={pendingN ? "warn" : "plain"} />
         <StatTile icon={Users} label="Active students" value={Number(students?.n ?? 0)} />
         <StatTile icon={Presentation} label="Instructors" value={Number(instructors?.n ?? 0)} tone="wire" />

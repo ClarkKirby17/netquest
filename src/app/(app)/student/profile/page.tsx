@@ -208,7 +208,7 @@ export default async function ProfilePage() {
 
         <div className="mt-6 grid gap-4 border-t border-[var(--color-line)] pt-5 sm:grid-cols-3">
           <div>
-            <div className="font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+            <div className="font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
               Course
             </div>
             <div className="mt-1 flex items-center gap-2 text-sm">
@@ -220,7 +220,7 @@ export default async function ProfilePage() {
             </div>
           </div>
           <div>
-            <div className="font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+            <div className="font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
               Section
             </div>
             <div className="mt-1 flex items-center gap-2 text-sm">
@@ -229,7 +229,7 @@ export default async function ProfilePage() {
             </div>
           </div>
           <div>
-            <div className="font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+            <div className="font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
               Instructor
             </div>
             <div className="mt-1 flex items-center gap-2 text-sm">
@@ -241,7 +241,7 @@ export default async function ProfilePage() {
       </Card>
 
       {/* standing */}
-      <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile icon={Trophy} label="Points" value={p?.points ?? 0} hint={`Rank #${rank} of ${classSize}`} />
         <StatTile icon={Zap} label="Total XP" value={game.xp} hint={`Level ${game.level}`} tone="wire" />
         <StatTile icon={Flame} label="Day streak" value={game.streakDays} hint={`Best ${game.bestStreak}`} tone="warn" />
@@ -328,7 +328,7 @@ export default async function ProfilePage() {
                     <span className="min-w-0 flex-1 truncate text-sm text-[var(--color-muted)]">
                       {item.detail}
                     </span>
-                    <span className="font-[family-name:var(--font-mono-src)] text-[.68rem] text-[var(--color-muted)]">
+                    <span className="font-[family-name:var(--font-mono-src)] text-xs text-[var(--color-muted)]">
                       {dateFmt(item.at)}
                     </span>
                   </div>
@@ -342,7 +342,7 @@ export default async function ProfilePage() {
           {/* level */}
           <Card className="p-5">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+              <span className="font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
                 level {game.level}
               </span>
               <span className="font-[family-name:var(--font-mono-src)] text-xs text-[var(--color-signal)]">
@@ -381,7 +381,7 @@ export default async function ProfilePage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium">{b.name}</div>
-                      <div className="font-[family-name:var(--font-mono-src)] text-[.62rem] uppercase tracking-[.12em] text-[var(--color-muted)]">
+                      <div className="font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.12em] text-[var(--color-muted)]">
                         {dateFmt(b.earnedAt)}
                       </div>
                     </div>

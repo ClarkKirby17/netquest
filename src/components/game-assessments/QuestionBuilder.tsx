@@ -219,7 +219,7 @@ export default function QuestionBuilder({
                   />
                 )}
                 {correctIndex === i && (
-                  <span className="shrink-0 font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase text-[var(--color-signal)]">correct</span>
+                  <span className="shrink-0 font-[family-name:var(--font-mono-src)] text-xs uppercase text-[var(--color-signal)]">correct</span>
                 )}
                 {!isTF && options.length > 2 && (
                   <button

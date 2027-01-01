@@ -8,7 +8,7 @@ const initial: AccountState = {};
 const inputCx =
   "w-full rounded-[10px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-3.5 py-2.5 text-[.925rem] outline-none transition-colors focus:border-[var(--color-signal)] disabled:opacity-50";
 const labelCx =
-  "mb-1.5 block font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-[.14em] text-[var(--color-muted)]";
+  "mb-1.5 block font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]";
 
 export default function ProfileForm({ fullName, email }: { fullName: string; email: string }) {
   const [state, action, pending] = useActionState(updateProfile, initial);

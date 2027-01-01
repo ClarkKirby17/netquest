@@ -60,8 +60,8 @@ export default async function StudentDashboard() {
       {/* hero */}
       <section className="nq-dash-hero">
         <div className="nq-dash-hero-grid" aria-hidden />
-        <div className="relative grid gap-8 lg:grid-cols-[1fr_minmax(0,420px)]">
-          <div>
+        <div className="relative grid grid-cols-1 gap-8 lg:grid-cols-[1fr_minmax(0,420px)]">
+          <div className="min-w-0">
             <p className="text-[var(--color-muted)]">Welcome back,</p>
             <h1 className="font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight sm:text-5xl">{firstName}</h1>
             <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -93,15 +93,15 @@ export default async function StudentDashboard() {
                   <div className="h-full rounded-full bg-[var(--color-signal)]" style={{ width: `${current.percent}%` }} />
                 </div>
                 {nextLesson ? (
-                  <Link href={`/student/lessons/${nextLesson.id}`} className="btn btn-primary mt-5 w-full justify-center">
-                    <Play size={16} /> Lesson {nextLesson.order}: {nextLesson.title}
+                  <Link href={`/student/lessons/${nextLesson.id}`} className="btn btn-primary mt-5 w-full justify-center whitespace-normal py-3 text-center leading-snug">
+                    <Play size={16} className="shrink-0" /> Lesson {nextLesson.order}: {nextLesson.title}
                   </Link>
                 ) : gameCard && gameCard.status !== "passed" ? (
-                  <Link href={gameCard.href} className="btn btn-primary mt-5 w-full justify-center">
-                    <Gamepad2 size={16} /> Play {gameCard.gameName} to finish the module
+                  <Link href={gameCard.href} className="btn btn-primary mt-5 w-full justify-center whitespace-normal py-3 text-center leading-snug">
+                    <Gamepad2 size={16} className="shrink-0" /> Play {gameCard.gameName} to finish the module
                   </Link>
                 ) : (
-                  <Link href={`/student/modules/${current.id}`} className="btn btn-primary mt-5 w-full justify-center">
+                  <Link href={`/student/modules/${current.id}`} className="btn btn-primary mt-5 w-full justify-center whitespace-normal py-3 text-center leading-snug">
                     Open module <ArrowRight size={16} />
                   </Link>
                 )}
@@ -110,7 +110,7 @@ export default async function StudentDashboard() {
               <div className="py-2">
                 <h2 className="font-[family-name:var(--font-display-src)] text-xl font-bold">Course complete</h2>
                 <p className="mt-1 text-sm text-[var(--color-muted)]">Every module is done. Play arcade games for more points.</p>
-                <Link href="/student/arcade" className="btn btn-primary mt-5 w-full justify-center">
+                <Link href="/student/arcade" className="btn btn-primary mt-5 w-full justify-center whitespace-normal py-3 text-center leading-snug">
                   <Gamepad2 size={16} /> Arcade games
                 </Link>
               </div>
@@ -137,7 +137,7 @@ export default async function StudentDashboard() {
         <section className="nq-card mt-4 p-5">
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <h2 className="font-semibold">Your route</h2>
-            <Link href="/student/modules" className="text-sm text-[var(--color-muted)] hover:text-[var(--color-signal)]">
+            <Link href="/student/modules" className="-my-2 py-2 text-sm text-[var(--color-muted)] hover:text-[var(--color-signal)]">
               All modules
             </Link>
           </div>
@@ -150,7 +150,7 @@ export default async function StudentDashboard() {
                     {state === "done" ? <Check size={15} strokeWidth={3} /> : state === "locked" ? <Lock size={12} /> : m.moduleNumber}
                   </span>
                   <span className="nq-route-label">
-                    <span className="block text-[.7rem] text-[var(--color-faint)]">M{m.moduleNumber}</span>
+                    <span className="block text-xs text-[var(--color-faint)]">M{m.moduleNumber}</span>
                     {m.title}
                   </span>
                 </>
@@ -176,7 +176,7 @@ export default async function StudentDashboard() {
         <section className="nq-card p-5">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="font-semibold">Class standings</h2>
-            <Link href="/student/leaderboard" className="text-sm text-[var(--color-muted)] hover:text-[var(--color-signal)]">See all</Link>
+            <Link href="/student/leaderboard" className="-my-2 py-2 text-sm text-[var(--color-muted)] hover:text-[var(--color-signal)]">See all</Link>
           </div>
           {board.rows.length === 0 ? (
             <p className="text-sm text-[var(--color-muted)]">No classmates yet.</p>
@@ -202,7 +202,7 @@ export default async function StudentDashboard() {
         <section className="nq-card p-5">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="font-semibold">Latest badges</h2>
-            <Link href="/student/achievements" className="text-sm text-[var(--color-muted)] hover:text-[var(--color-signal)]">Trophy case</Link>
+            <Link href="/student/achievements" className="-my-2 py-2 text-sm text-[var(--color-muted)] hover:text-[var(--color-signal)]">Trophy case</Link>
           </div>
           {earned.length === 0 ? (
             <p className="text-sm text-[var(--color-muted)]">Finish your first lesson to earn First Steps.</p>
@@ -227,7 +227,7 @@ export default async function StudentDashboard() {
         <section className="nq-card p-5">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="font-semibold">Recent activity</h2>
-            <Link href="/account/notifications" className="text-sm text-[var(--color-muted)] hover:text-[var(--color-signal)]">All</Link>
+            <Link href="/account/notifications" className="-my-2 py-2 text-sm text-[var(--color-muted)] hover:text-[var(--color-signal)]">All</Link>
           </div>
           {recent.length === 0 ? (
             <p className="text-sm text-[var(--color-muted)]">Nothing yet. Your badges and level-ups will show here.</p>
@@ -278,7 +278,7 @@ function Stat({
       </span>
       <div className="min-w-0">
         <div className="font-[family-name:var(--font-display-src)] text-2xl font-bold leading-tight">{value}</div>
-        <div className="truncate text-xs text-[var(--color-muted)]">{label}</div>
+        <div className="text-xs leading-snug text-[var(--color-muted)]">{label}</div>
       </div>
     </>
   );
@@ -293,7 +293,7 @@ function MiniRow({ r, isMe }: { r: { rank: number; name: string; points: number 
   return (
     <li className={cn("flex items-center gap-3 rounded-[10px] px-2 py-1.5", isMe && "bg-[var(--color-signal-soft)]")}>
       <span className="w-6 text-center font-[family-name:var(--font-mono-src)] text-sm text-[var(--color-muted)]">{r.rank}</span>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--color-line)] text-[.7rem] font-bold">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--color-line)] text-xs font-bold">
         {initials(r.name)}
       </span>
       <span className={cn("min-w-0 flex-1 truncate text-sm", isMe ? "font-semibold text-[var(--color-signal)]" : "font-medium")}>

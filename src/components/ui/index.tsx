@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
+import ResponsiveTable from "./ResponsiveTable";
 
 /* ══════════════════════════════════════════════════════════════
    UI PRIMITIVES
@@ -47,7 +48,7 @@ export function CardHead({
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--color-line)] px-5 py-4">
-      <div>
+      <div className="min-w-0 flex-1 basis-40">
         <h2 className="text-[.95rem] font-semibold">{title}</h2>
         {sub && <p className="mt-0.5 text-sm text-[var(--color-muted)]">{sub}</p>}
       </div>
@@ -86,7 +87,7 @@ export function PageHead({
         <h1 className="mt-2 font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">
           {title}
         </h1>
-        {sub && <p className="mt-1.5 text-[var(--color-muted)]">{sub}</p>}
+        {sub && <p className="mt-1.5 max-w-2xl text-[var(--color-muted)]">{sub}</p>}
       </div>
       {action}
     </div>
@@ -112,8 +113,8 @@ export function StatTile({
     warn: "text-[var(--color-warn)] bg-[rgba(255,184,77,.1)]",
     plain: "text-[var(--color-muted)] bg-[rgba(255,255,255,.04)]" };
   return (
-    <Card className="p-5">
-      <div className="flex items-start gap-3">
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-col items-start gap-3 sm:flex-row">
         {Icon && (
           <span
             className={cn(
@@ -128,7 +129,7 @@ export function StatTile({
           <div className="font-[family-name:var(--font-display-src)] text-2xl font-bold leading-none">
             {value}
           </div>
-          <div className="mt-1.5 font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+          <div className="mt-1.5 text-sm leading-snug text-[var(--color-muted)]">
             {label}
           </div>
           {hint && <div className="mt-1 text-xs text-[var(--color-muted)]">{hint}</div>}
@@ -184,7 +185,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-wider",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-wider",
         map[tone]
       )}
     >
@@ -197,9 +198,9 @@ export function Pill({
 export function Progress({ value, label }: { value: number; label?: string }) {
   const pct = Math.max(0, Math.min(100, value));
   return (
-    <div>
+    <div className="nq-progress">
       {label && (
-        <div className="mb-1.5 flex justify-between font-[family-name:var(--font-mono-src)] text-[.7rem] text-[var(--color-muted)]">
+        <div className="mb-1.5 flex justify-between font-[family-name:var(--font-mono-src)] text-xs text-[var(--color-muted)]">
           <span>{label}</span>
           <span className="text-[var(--color-signal)]">{pct}%</span>
         </div>
@@ -245,18 +246,14 @@ export function Empty({
 
 /* --------------------------------------------------------- Table */
 export function Table({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-sm">{children}</table>
-    </div>
-  );
+  return <ResponsiveTable>{children}</ResponsiveTable>;
 }
 
 export function Th({ children, className }: { children?: React.ReactNode; className?: string }) {
   return (
     <th
       className={cn(
-        "border-b border-[var(--color-line)] px-5 py-3 text-left font-[family-name:var(--font-mono-src)] text-[.68rem] font-medium uppercase tracking-[.14em] text-[var(--color-muted)]",
+        "border-b border-[var(--color-line)] px-5 py-3 text-left font-[family-name:var(--font-mono-src)] text-xs font-medium uppercase tracking-[.08em] text-[var(--color-muted)]",
         className
       )}
     >

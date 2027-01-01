@@ -59,7 +59,7 @@ export default function ResetPasswordInline({
         <KeyRound size={13} /> {pending ? "…" : "Reset"}
       </SubmitButton>
       {state.error && (
-        <span className="ml-2 text-[.7rem] text-[var(--color-alert)]">{state.error}</span>
+        <span className="ml-2 text-xs text-[var(--color-alert)]">{state.error}</span>
       )}
     </form>
   );

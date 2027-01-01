@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/guard";
 import { certificateFor, finalTasksFor, finalUnlocked, type FinalTask, type LevelStanding } from "@/lib/game-assessments/final";
 import { CLI_TOPOLOGIES, CLI_TOPOLOGY_KEYS, isCliTopology, type CliTopology } from "@/lib/cli-levels";
 import CliDiagram from "@/components/games/CliDiagram";
-import { Card, Empty, Pill, Progress } from "@/components/ui";
+import { PageHead, Card, Empty, Pill, Progress } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 /* The course's final assessment. One Net CLI game with every topology and
@@ -30,6 +30,12 @@ export default async function FinalAssessmentPage({
 
   return (
     <>
+      {!main && (
+        <PageHead
+          title="Assessment task"
+          sub="The last step of the course. It opens once every module is finished, and passing it earns your certificate."
+        />
+      )}
       {main ? (
         <Hero
           task={main}
@@ -277,7 +283,7 @@ function Hero({
 
 function TaskCard({ t, unlocked }: { t: FinalTask; unlocked: boolean }) {
   const body = (
-    <Card hover={unlocked} className={unlocked ? "flex h-full flex-col p-5" : "flex h-full flex-col p-5 opacity-55"}>
+    <Card hover={unlocked} className={unlocked ? "flex h-full flex-col p-5" : "flex h-full flex-col p-5 opacity-80"}>
       <div className="flex items-center gap-2">
         <Terminal size={16} className="text-[var(--color-signal)]" />
         {t.passed && <Pill tone="signal"><Check size={11} />passed</Pill>}

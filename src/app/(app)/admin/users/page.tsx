@@ -78,13 +78,13 @@ export default async function UsersPage({
       <Card className="mb-4 p-4">
         <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2">
-            <label htmlFor="q" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+            <label htmlFor="q" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
               Search name or email
             </label>
             <input id="q" name="q" defaultValue={q} placeholder="juan, @gmail.com…" className={fieldCx} />
           </div>
           <div>
-            <label htmlFor="role" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+            <label htmlFor="role" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
               Role
             </label>
             <select id="role" name="role" defaultValue={roleFilter} className={fieldCx + " cursor-pointer"}>
@@ -94,7 +94,7 @@ export default async function UsersPage({
             </select>
           </div>
           <div>
-            <label htmlFor="status" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+            <label htmlFor="status" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
               Status
             </label>
             <select id="status" name="status" defaultValue={statusFilter} className={fieldCx + " cursor-pointer"}>

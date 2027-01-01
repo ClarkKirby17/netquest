@@ -9,7 +9,7 @@ const initial: AccountState = { stage: "idle" };
 const inputCx =
   "w-full rounded-[10px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-3.5 py-2.5 text-[.925rem] outline-none transition-colors focus:border-[var(--color-signal)]";
 const labelCx =
-  "mb-1.5 block font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-[.14em] text-[var(--color-muted)]";
+  "mb-1.5 block font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]";
 
 export default function PasswordForm() {
   const [reqState, requestAction, requesting] = useActionState(requestPasswordCode, initial);
@@ -78,7 +78,7 @@ export default function PasswordForm() {
 
       {devCode && (
         <div className="rounded-[10px] border border-[rgba(255,184,77,.35)] bg-[rgba(255,184,77,.08)] px-4 py-3 text-sm">
-          <span className="font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-[.14em] text-[var(--color-warn)]">
+          <span className="font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-warn)]">
             dev mode — email not configured
           </span>
           <div className="mt-1">

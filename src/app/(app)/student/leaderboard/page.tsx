@@ -213,7 +213,7 @@ function Row({ r, leader, isMe }: { r: Standing; leader: number; isMe: boolean }
       <div className="min-w-0 flex-1">
         <p className={cn("truncate font-medium", isMe && "text-[var(--color-signal)]")}>
           {r.name}
-          {isMe && <span className="ml-2 rounded-full bg-[var(--color-signal)] px-2 py-0.5 text-[.65rem] font-bold text-[var(--color-void)]">You</span>}
+          {isMe && <span className="ml-2 rounded-full bg-[var(--color-signal)] px-2 py-0.5 text-xs font-bold text-[var(--color-void)]">You</span>}
         </p>
         <p className="truncate text-xs text-[var(--color-muted)]">
           {r.section} · Level {r.level} · {r.badges} badge{r.badges === 1 ? "" : "s"}

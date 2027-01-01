@@ -7,7 +7,7 @@ type Data = Awaited<ReturnType<typeof import("@/lib/reports").analytics>>;
 export default function AnalyticsView({ data }: { data: Data }) {
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile icon={Users} label="Active students" value={data.kpis.students} />
         <StatTile icon={BookOpen} label="Live modules" value={data.kpis.modules} tone="wire" />
         <StatTile
@@ -23,14 +23,14 @@ export default function AnalyticsView({ data }: { data: Data }) {
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHead title="Module completion" sub="Share of students who finished each module." />
-          <div className="p-4"><PercentBars data={data.funnel} /></div>
+          <div className="p-4"><PercentBars data={data.funnel} empty="No one has finished a module yet." /></div>
         </Card>
 
         <Card>
           <CardHead title="Game assessment pass rate" sub="Per module game, across all counted attempts." />
           <div className="p-4">
             {data.gameRates.length > 0 ? (
-              <PercentBars data={data.gameRates} color="#f6a821" />
+              <PercentBars data={data.gameRates} color="#f6a821" empty="No module games played yet." />
             ) : (
               <Empty title="No published game assessments yet" body="Pass rates appear here once a module's game is published and played." />
             )}

@@ -70,7 +70,7 @@ function CheckView({ node, updateAttributes, deleteNode, selected }: NodeViewPro
       <div className="flex items-start gap-3">
         <HelpCircle size={18} className="mt-0.5 shrink-0 text-[var(--color-signal)]" />
         <div className="min-w-0 flex-1">
-          <div className="font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+          <div className="font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
             Mini quiz · {spec ? CHECK_KIND_LABEL[spec.kind] : "incomplete"} · must be answered to continue
           </div>
           <div className="mt-1 truncate text-[.95rem]">

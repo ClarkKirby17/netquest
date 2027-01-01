@@ -8,11 +8,11 @@ import {
 import SubmitButton from "@/components/ui/SubmitButton";
 
 const inputCx =
-  "w-full rounded-[10px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-3.5 py-2.5 text-[.925rem] outline-none transition-colors placeholder:text-[#3d4f6b] focus:border-[var(--color-signal)]";
+  "w-full rounded-[10px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-3.5 py-2.5 text-[.925rem] outline-none transition-colors placeholder:text-[var(--color-faint)] focus:border-[var(--color-signal)]";
 const smallInputCx =
-  "w-full rounded-[8px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-2.5 py-1.5 text-sm outline-none focus:border-[var(--color-signal)]";
+  "min-h-9 rounded-[8px] border border-[var(--color-line)] bg-[rgba(255,255,255,.03)] px-2.5 py-1.5 text-sm outline-none focus:border-[var(--color-signal)]";
 const labelCx =
-  "mb-1.5 block font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-[.14em] text-[var(--color-muted)]";
+  "mb-1.5 block font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]";
 
 export default async function CoursesPage() {
   await requireRole("admin", "superadmin");
@@ -89,7 +89,7 @@ export default async function CoursesPage() {
             ) : (
               <Table>
                 <thead>
-                  <tr><Th>Course</Th><Th>Sections</Th><Th>Students</Th><Th className="text-right">Actions</Th></tr>
+                  <tr><Th>Course name and code</Th><Th className="text-right">Actions</Th></tr>
                 </thead>
                 <tbody>
                   {courseUsage.map((c) => {
@@ -97,24 +97,25 @@ export default async function CoursesPage() {
                     return (
                       <tr key={c.id}>
                         <Td>
-                          <form action={renameCourse} className="flex items-center gap-2">
+                          <form action={renameCourse} className="flex flex-wrap items-center gap-2">
                             <input type="hidden" name="id" value={c.id} />
                             <input name="name" defaultValue={c.name} required minLength={2}
-                              className={smallInputCx} aria-label="Course name" />
+                              className={"min-w-0 basis-full " + smallInputCx} aria-label="Course name" />
                             <input name="code" defaultValue={c.code ?? ""} placeholder="code"
-                              className={smallInputCx + " w-20"} aria-label="Course code" />
+                              className={"w-20 " + smallInputCx} aria-label="Course code" />
                             <SubmitButton className="btn btn-ghost px-2.5 py-1 text-[.75rem]">Save</SubmitButton>
                           </form>
+                          <p className="mt-1.5 text-xs text-[var(--color-muted)]">
+                            {c.sectionCount} section{c.sectionCount === 1 ? "" : "s"}, {c.studentCount} student{c.studentCount === 1 ? "" : "s"}
+                          </p>
                         </Td>
-                        <Td className="text-[var(--color-muted)]">{c.sectionCount}</Td>
-                        <Td className="text-[var(--color-muted)]">{c.studentCount}</Td>
                         <Td className="text-right">
                           <form action={deleteCourse}>
                             <input type="hidden" name="id" value={c.id} />
                             <SubmitButton
                               disabled={inUse}
                               title={inUse ? "Remove its sections and students first" : "Delete " + c.name}
-                              className="btn px-2.5 py-1 text-[.78rem] border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)] disabled:cursor-not-allowed disabled:opacity-35"
+                              className="btn px-2.5 py-1 text-[.78rem] border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)] disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               Delete
                             </SubmitButton>
@@ -181,7 +182,7 @@ export default async function CoursesPage() {
                             <SubmitButton
                               disabled={inUse}
                               title={inUse ? "Reassign its people first" : "Delete " + s.name}
-                              className="btn px-2.5 py-1 text-[.78rem] border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)] disabled:cursor-not-allowed disabled:opacity-35"
+                              className="btn px-2.5 py-1 text-[.78rem] border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.08)] text-[var(--color-alert)] hover:bg-[rgba(255,77,109,.16)] disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               Delete
                             </SubmitButton>

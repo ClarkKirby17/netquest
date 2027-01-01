@@ -62,7 +62,7 @@ export default async function ModuleLessonsPage({ params }: { params: Promise<{ 
                 <div
                   className={
                     "flex items-center gap-4 px-5 py-4 transition-colors " +
-                    (locked ? "opacity-50" : "hover:bg-[rgba(255,255,255,.02)]")
+                    (locked ? "opacity-75" : "hover:bg-[rgba(255,255,255,.02)]")
                   }
                 >
                   <span className="font-[family-name:var(--font-mono-src)] text-xs text-[var(--color-muted)]">
@@ -104,4 +104,4 @@ export default async function ModuleLessonsPage({ params }: { params: Promise<{ 
       )}
     </>
   );
-}
+}

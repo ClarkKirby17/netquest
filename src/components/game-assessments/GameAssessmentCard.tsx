@@ -62,7 +62,7 @@ export default function GameAssessmentCard({ game }: { game: ModuleGameCard }) {
         {/* thumbnail */}
         <div className="nq-game-thumb relative flex h-28 shrink-0 items-center justify-center sm:h-auto sm:w-40" aria-hidden>
           <Gamepad2 size={34} className="text-[var(--color-signal)]" />
-          <span className="absolute bottom-2 left-0 right-0 text-center font-[family-name:var(--font-mono-src)] text-[.62rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+          <span className="absolute bottom-2 left-0 right-0 text-center font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
             {game.gameName}
           </span>
         </div>

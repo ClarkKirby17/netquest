@@ -11,7 +11,7 @@ export default function NotFound() {
           <Compass size={24} />
         </span>
 
-        <div className="font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-[.2em] text-[var(--color-signal)]">
+        <div className="font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.2em] text-[var(--color-signal)]">
           404 · no route to host
         </div>
 

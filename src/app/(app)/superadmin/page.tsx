@@ -43,7 +43,7 @@ export default async function SuperAdminDashboard() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile icon={ShieldCheck} label="Active admins" value={Number(admins?.n ?? 0)} />
         <StatTile icon={Users} label="Total users" value={Number(allUsers?.n ?? 0)} tone="wire" />
         <StatTile icon={Database} label="Live modules" value={Number(published?.n ?? 0)} tone="plain" />

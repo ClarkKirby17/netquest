@@ -79,7 +79,7 @@ export default async function MaintenancePage({
 
       <FlashBanner saved={sp.saved} error={sp.error} />
 
-      <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile icon={Database} label="Total users" value={userCount} />
         <StatTile icon={Database} label="Game sessions" value={attemptCount} tone="wire" />
         <StatTile icon={Database} label="Arcade runs" value={runCount} tone="warn" />

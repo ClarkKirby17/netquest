@@ -76,7 +76,7 @@ export default async function StudentsPage({
       <Card className="mb-4 p-4">
         <form method="get" className="flex flex-wrap items-end gap-2">
           <div className="min-w-[220px] flex-1">
-            <label htmlFor="q" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+            <label htmlFor="q" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
               Search your roster
             </label>
             <input
@@ -93,13 +93,13 @@ export default async function StudentsPage({
         <div className="mt-3 flex gap-2 text-sm">
           <Link
             href="/instructor/students"
-            className={cn("rounded-full px-3 py-1", !needsHelp ? "bg-[var(--color-signal-soft)] text-[var(--color-signal)]" : "text-[var(--color-muted)] hover:text-[var(--color-text)]")}
+            className={cn("inline-flex min-h-10 items-center rounded-full px-3.5", !needsHelp ? "bg-[var(--color-signal-soft)] text-[var(--color-signal)]" : "text-[var(--color-muted)] hover:text-[var(--color-text)]")}
           >
             Everyone
           </Link>
           <Link
             href="/instructor/students?filter=stuck"
-            className={cn("rounded-full px-3 py-1", needsHelp ? "bg-[rgba(255,184,77,.12)] text-[var(--color-warn)]" : "text-[var(--color-muted)] hover:text-[var(--color-text)]")}
+            className={cn("inline-flex min-h-10 items-center rounded-full px-3.5", needsHelp ? "bg-[rgba(255,184,77,.12)] text-[var(--color-warn)]" : "text-[var(--color-muted)] hover:text-[var(--color-text)]")}
           >
             Needs help ({new Set(stuck.map((g) => g.userId)).size})
           </Link>

@@ -4,6 +4,7 @@ import TraceHero from "@/components/landing/TraceHero";
 import TeamGrid from "@/components/landing/TeamGrid";
 import GameArt from "@/components/arcade/GameArt";
 import { GAMES } from "@/lib/game-assessments/games";
+import type { AssessmentGame } from "@/db/schema";
 import { PANEL_GAMES, gameCountWord } from "@/components/auth/PatchPanel";
 
 /* Drop photos into public/team/ using these filenames. Square images
@@ -37,6 +38,32 @@ const TEACHERS = [
   ["Your own questions", "Admins write the questions for every game, and Net CLI's router objectives, without touching code."],
 ];
 
+/* The eight shown first; the rest open with "Show all". */
+const FIRST: AssessmentGame[] = [
+  "net-defense", "console-quest", "cable-crew", "packet-courier",
+  "night-shift", "collision-course", "route-architect", "frame-slicer",
+];
+const SHOWN = PANEL_GAMES.filter((g) => FIRST.includes(g));
+const REST = PANEL_GAMES.filter((g) => !FIRST.includes(g));
+
+const SECTIONS = [["#path", "How it works"], ["#arcade", "Games"], ["#classes", "For classes"], ["#team", "Team"]];
+
+function GameGrid({ games, className }: { games: AssessmentGame[]; className?: string }) {
+  return (
+    <ul className={"grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 " + (className ?? "")}>
+      {games.map((g) => (
+        <li key={g} className="overflow-hidden rounded-[14px] border border-[var(--color-line)] bg-[var(--color-surface)]">
+          <GameArt game={g} className="aspect-[16/9]" />
+          <div className="p-3 sm:p-4">
+            <h3 className="font-semibold">{GAMES[g].name}</h3>
+            <p className="mt-1 text-sm leading-snug text-[var(--color-muted)] sm:leading-relaxed">{GAMES[g].tagline}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function LandingPage() {
   return (
     <div className="relative z-10">
@@ -47,10 +74,9 @@ export default function LandingPage() {
             NET<span className="text-[var(--color-signal)]">QUEST</span>
           </Link>
           <nav aria-label="Sections" className="hidden items-center gap-7 text-sm text-[var(--color-muted)] md:flex">
-            <a href="#path" className="transition-colors hover:text-[var(--color-text)]">How it works</a>
-            <a href="#arcade" className="transition-colors hover:text-[var(--color-text)]">Games</a>
-            <a href="#classes" className="transition-colors hover:text-[var(--color-text)]">For classes</a>
-            <a href="#team" className="transition-colors hover:text-[var(--color-text)]">Team</a>
+            {SECTIONS.map(([href, label]) => (
+              <a key={href} href={href} className="py-3 transition-colors hover:text-[var(--color-text)]">{label}</a>
+            ))}
           </nav>
           <div className="ml-auto flex items-center gap-2.5">
             <Link href="/login" className="btn btn-ghost">Sign in</Link>
@@ -60,7 +86,7 @@ export default function LandingPage() {
       </header>
 
       {/* ─────────────── hero ─────────────── */}
-      <section className="mx-auto max-w-6xl px-5 pb-24 pt-16 sm:pt-20">
+      <section className="mx-auto max-w-6xl px-5 pb-16 pt-12 sm:pb-24 sm:pt-20">
         <div className="grid items-center gap-14 lg:grid-cols-[1fr_1.08fr]">
           <div>
             <h1 className="font-[family-name:var(--font-display-src)] text-[2.75rem] font-bold leading-[1.04] tracking-tight sm:text-6xl">
@@ -84,7 +110,7 @@ export default function LandingPage() {
 
       {/* ─────────────── one module, start to finish ─────────────── */}
       <section id="path" className="scroll-mt-16 border-t border-[var(--color-line)] bg-[var(--color-deep)]">
-        <div className="mx-auto max-w-6xl px-5 py-24">
+        <div className="mx-auto max-w-6xl px-5 py-16 sm:py-24">
           <h2 className="max-w-xl font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight">
             One module, start to finish
           </h2>
@@ -114,7 +140,7 @@ export default function LandingPage() {
       </section>
 
       {/* ─────────────── the arcade ─────────────── */}
-      <section id="arcade" className="mx-auto max-w-6xl scroll-mt-16 px-5 py-24">
+      <section id="arcade" className="mx-auto max-w-6xl scroll-mt-16 px-5 py-16 sm:py-24">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
             <h2 className="font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight">{gameCountWord(true)} games, always open</h2>
@@ -126,22 +152,19 @@ export default function LandingPage() {
           </div>
         </div>
 
-        <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {PANEL_GAMES.map((g) => (
-            <li key={g} className="overflow-hidden rounded-[14px] border border-[var(--color-line)] bg-[var(--color-surface)]">
-              <GameArt game={g} className="aspect-[16/9]" />
-              <div className="p-4">
-                <h3 className="font-semibold">{GAMES[g].name}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-[var(--color-muted)]">{GAMES[g].tagline}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <GameGrid games={SHOWN} className="mt-10 sm:mt-12" />
+        <details className="group mt-6">
+          <summary className="btn btn-ghost w-full list-none sm:w-auto [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">Show all {PANEL_GAMES.length} games</span>
+            <span className="hidden group-open:inline">Show fewer games</span>
+          </summary>
+          <GameGrid games={REST} className="mt-6" />
+        </details>
       </section>
 
       {/* ─────────────── for students / for classes ─────────────── */}
       <section id="classes" className="scroll-mt-16 border-y border-[var(--color-line)] bg-[var(--color-deep)]">
-        <div className="mx-auto grid max-w-6xl gap-16 px-5 py-24 md:grid-cols-2">
+        <div className="mx-auto grid max-w-6xl gap-16 px-5 py-16 sm:py-24 md:grid-cols-2">
           <div>
             <h2 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">For students</h2>
             <dl className="mt-8 divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
@@ -168,9 +191,9 @@ export default function LandingPage() {
       </section>
 
       {/* ─────────────── team ─────────────── */}
-      <section id="team" className="mx-auto max-w-6xl scroll-mt-16 px-5 py-24">
+      <section id="team" className="mx-auto max-w-6xl scroll-mt-16 px-5 py-16 sm:py-24">
         <h2 className="font-[family-name:var(--font-display-src)] text-4xl font-bold tracking-tight">The team behind NetQuest</h2>
-        <p className="mt-3 max-w-xl text-[var(--color-muted)]">Four students who thought networking class deserved better than slides.</p>
+        <p className="mt-3 max-w-xl text-[var(--color-muted)]">Five students who thought networking class deserved better than slides.</p>
         <TeamGrid team={TEAM} />
       </section>
 
@@ -196,13 +219,18 @@ export default function LandingPage() {
           <span className="font-[family-name:var(--font-display-src)] font-bold text-[var(--color-text)]">
             NET<span className="text-[var(--color-signal)]">QUEST</span>
           </span>
+          <nav aria-label="Page sections" className="flex w-full flex-wrap gap-x-6 md:hidden">
+            {SECTIONS.map(([href, label]) => (
+              <a key={href} href={href} className="py-2.5 hover:text-[var(--color-text)]">{label}</a>
+            ))}
+          </nav>
           <span className="flex items-center gap-2">
             <Mail size={14} aria-hidden /> team@netquest.academy
           </span>
           <span className="flex items-center gap-2">
             <MapPin size={14} aria-hidden /> Caloocan, Philippines
           </span>
-          <span>© {new Date().getFullYear()} Mirabueno, Perualila, Quinones, Dela Cruz</span>
+          <span>© {new Date().getFullYear()} Mirabueno, Perualila, Normor, Quinones, Dela Cruz</span>
         </div>
       </footer>
     </div>

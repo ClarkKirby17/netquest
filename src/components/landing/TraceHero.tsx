@@ -70,7 +70,7 @@ export default function TraceHero() {
                 <text
                   x={h.x} y={h.y + 34}
                   textAnchor="middle"
-                  fontSize="10"
+                  fontSize="12"
                   fontFamily="var(--font-mono)"
                   fill={reached ? "#8fa7c4" : "#3d4f6b"}
                   style={{ transition: "fill .3s ease" }}

@@ -47,15 +47,15 @@ export default async function AccountPage() {
           <span className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-[rgba(0,245,160,.45)] bg-[var(--color-signal-soft)] font-[family-name:var(--font-display-src)] text-2xl font-bold text-[var(--color-signal)]">
             {initials}
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-40">
             <h1 className="font-[family-name:var(--font-display-src)] text-3xl font-bold tracking-tight">{me.fullName}</h1>
-            <p className="text-[var(--color-muted)]">{me.email}</p>
+            <p className="break-words text-[var(--color-muted)]">{me.email}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <Pill tone="wire">{me.role}</Pill>
               {me.emailVerifiedAt ? <Pill tone="signal">verified</Pill> : <Pill tone="warn">not verified</Pill>}
             </div>
           </div>
-          <Link href="/account/notifications" className="btn btn-ghost">
+          <Link href="/account/notifications" className="btn btn-ghost w-full sm:w-auto">
             <Bell size={16} /> Notifications
           </Link>
         </div>

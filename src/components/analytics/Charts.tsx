@@ -4,7 +4,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
 
 const GRID = "rgba(120,180,255,.08)";
-const AXIS = "#5c718f";
+const AXIS = "#8fa7c4";
 
 const tooltipStyle = {
   background: "#151f31",
@@ -15,20 +15,23 @@ const tooltipStyle = {
 
 export function PercentBars({
   data,
-  color = "#00f5a0" }: {
+  color = "#00f5a0",
+  empty }: {
   data: { label: string; title?: string; value: number; attempts?: number }[];
   color?: string;
+  /* Shown instead of a row of invisible zero-height bars. */
+  empty?: string;
 }) {
-  if (data.length === 0) return <EmptyChart />;
+  if (data.every((d) => d.value === 0 && !d.attempts)) return <EmptyChart text={empty} />;
 
   return (
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
         <CartesianGrid stroke={GRID} vertical={false} />
-        <XAxis dataKey="label" stroke={AXIS} fontSize={11} tickLine={false} axisLine={false} />
+        <XAxis dataKey="label" stroke={AXIS} fontSize={12} tickLine={false} axisLine={false} />
         <YAxis
           stroke={AXIS}
-          fontSize={11}
+          fontSize={12}
           tickLine={false}
           axisLine={false}
           domain={[0, 100]}
@@ -67,8 +70,8 @@ export function CountBars({
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
         <CartesianGrid stroke={GRID} vertical={false} />
-        <XAxis dataKey="label" stroke={AXIS} fontSize={11} tickLine={false} axisLine={false} />
-        <YAxis stroke={AXIS} fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
+        <XAxis dataKey="label" stroke={AXIS} fontSize={12} tickLine={false} axisLine={false} />
+        <YAxis stroke={AXIS} fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
         <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(255,255,255,.03)" }} />
         <Bar dataKey="value" radius={[6, 6, 0, 0]}>
           {data.map((_, i) => (
@@ -80,10 +83,10 @@ export function CountBars({
   );
 }
 
-function EmptyChart() {
+function EmptyChart({ text = "Not enough data yet." }: { text?: string }) {
   return (
     <div className="flex h-[220px] items-center justify-center text-sm text-[var(--color-muted)]">
-      Not enough data yet.
+      {text}
     </div>
   );
 }

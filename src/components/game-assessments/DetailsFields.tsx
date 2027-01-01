@@ -92,8 +92,11 @@ export function DetailsFields({
 
       <fieldset>
         <legend className={labelCx}>Game</legend>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {ASSESSMENT_GAMES.filter((g) => kind === "arcade" || !GAMES[g].arcadeOnly || current?.game === g).map((g) => (
+        {/* Its own scroll area, chosen game first: the fields below stay close. */}
+        <div className="grid max-h-[26rem] gap-2 overflow-y-auto rounded-[12px] border border-[var(--color-line)] p-2 sm:grid-cols-2 lg:grid-cols-3">
+          {ASSESSMENT_GAMES.filter((g) => kind === "arcade" || !GAMES[g].arcadeOnly || current?.game === g)
+            .sort((a, b) => Number(b === (current?.game ?? defaultGame)) - Number(a === (current?.game ?? defaultGame)))
+            .map((g) => (
             <label
               key={g}
               className={

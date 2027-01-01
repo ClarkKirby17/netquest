@@ -86,7 +86,7 @@ export default function EnrollForm({ sections, sectionLabel }: { sections?: Sect
               role="tab"
               aria-selected={mode === m}
               onClick={() => setMode(m)}
-              className={cn("rounded-full px-3.5 py-1.5", mode === m ? "bg-[var(--color-signal-soft)] text-[var(--color-signal)]" : "text-[var(--color-muted)] hover:text-[var(--color-text)]")}
+              className={cn("min-h-10 rounded-full px-3.5", mode === m ? "bg-[var(--color-signal-soft)] text-[var(--color-signal)]" : "text-[var(--color-muted)] hover:text-[var(--color-text)]")}
             >
               {m === "list" ? "Paste a class list" : "One student"}
             </button>

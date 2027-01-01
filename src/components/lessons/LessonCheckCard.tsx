@@ -88,7 +88,7 @@ export default function LessonCheckCard({
       )}
       aria-live="polite"
     >
-      <div className="mb-2 flex items-center gap-2 font-[family-name:var(--font-mono-src)] text-[.66rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+      <div className="mb-2 flex items-center gap-2 font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
         <HelpCircle size={14} className="text-[var(--color-signal)]" />
         Quick check · {KIND_LABEL[check.kind]}
         {passed && (

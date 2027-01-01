@@ -30,7 +30,7 @@ export default function PatchPanel({ compact = false }: { compact?: boolean }) {
               </div>
               <div className="nq-port w-full" />
               {!compact && (
-                <span className="font-[family-name:var(--font-mono-src)] text-[.6rem] text-[#6f86a6]">{String(i + 1).padStart(2, "0")}</span>
+                <span className="font-[family-name:var(--font-mono-src)] text-xs text-[#6f86a6]">{String(i + 1).padStart(2, "0")}</span>
               )}
             </div>
           ))}
@@ -41,7 +41,7 @@ export default function PatchPanel({ compact = false }: { compact?: boolean }) {
         <ol className="mt-5 grid grid-cols-2 gap-x-6 gap-y-1.5 text-[.8rem] text-[var(--color-muted)] sm:grid-cols-3">
           {games.map((g, i) => (
             <li key={g} className="flex items-baseline gap-2">
-              <span className="font-[family-name:var(--font-mono-src)] text-[.68rem] text-[#6f86a6]">{String(i + 1).padStart(2, "0")}</span>
+              <span className="font-[family-name:var(--font-mono-src)] text-xs text-[#6f86a6]">{String(i + 1).padStart(2, "0")}</span>
               <span className="truncate">{GAMES[g].name}</span>
             </li>
           ))}

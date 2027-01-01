@@ -149,7 +149,7 @@ export default function NotificationBell({ initialUnread = 0 }: { initialUnread?
       >
         <Bell size={18} />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-alert)] px-1 font-[family-name:var(--font-mono-src)] text-[.6rem] font-bold text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-alert)] px-1 font-[family-name:var(--font-mono-src)] text-xs font-bold text-white">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -204,7 +204,7 @@ export default function NotificationBell({ initialUnread = 0 }: { initialUnread?
                             {n.title}
                           </span>
                           {n.body && <span className="mt-0.5 line-clamp-2 block text-xs text-[var(--color-muted)]">{n.body}</span>}
-                          <span className="mt-1 block text-[.7rem] text-[var(--color-muted)]">
+                          <span className="mt-1 block text-xs text-[var(--color-muted)]">
                             <time dateTime={n.at} title={new Date(n.at).toLocaleString()}>{when(n.at, now)}</time>
                           </span>
                         </span>

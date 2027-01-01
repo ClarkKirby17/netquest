@@ -204,7 +204,7 @@ export default function Reader({
 
       <div className="mb-6">
         <div className="flex items-center gap-2">
-          <span className="font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+          <span className="font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
             lesson {position.index} of {position.total}
           </span>
         </div>

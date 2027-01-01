@@ -58,7 +58,7 @@ export default function ProfileMenu({ role, name, email }: { role: Role; name: s
       >
         <span className="hidden text-right sm:block">
           <span className="block text-sm font-medium leading-tight">{name}</span>
-          <span className="block font-[family-name:var(--font-mono-src)] text-[.62rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+          <span className="block font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
             {ROLE_LABEL[role]}
           </span>
         </span>

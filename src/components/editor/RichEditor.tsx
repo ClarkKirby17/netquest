@@ -278,7 +278,7 @@ export default function RichEditor({
       {/* the HTML travels with the form */}
       <HiddenSync name={name} editor={editor} />
 
-      <div className="border-t border-[var(--color-line)] px-4 py-2 font-[family-name:var(--font-mono-src)] text-[.65rem] text-[var(--color-muted)]">
+      <div className="border-t border-[var(--color-line)] px-4 py-2 font-[family-name:var(--font-mono-src)] text-xs text-[var(--color-muted)]">
         tip: the page-break button splits this lesson into pages in the student reader · videos play in full for students · a mini quiz locks the next page until it’s answered
       </div>
     </div>

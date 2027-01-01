@@ -56,6 +56,18 @@ export default function AppShell({
     setTarget(null);
   }, [pathname]);
 
+  /* The phone menu closes with Escape, and the page behind it stays put. */
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawerOpen(false);
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [drawerOpen]);
+
   function toggleCollapsed() {
     setCollapsed((prev) => {
       const next = !prev;
@@ -74,8 +86,10 @@ export default function AppShell({
   /* Exactly one item is active. The portal root ("/instructor") is a
      prefix of every child route, so a plain startsWith lights up both
      Dashboard and the real page — longest match wins instead. */
+  /* Lessons live under their own path but belong to a module. */
+  const here = pathname.replace(/^\/(student|admin)\/lessons\//, "/$1/modules/");
   const activeHref = items
-    .filter(({ href }) => pathname === href || pathname.startsWith(href + "/"))
+    .filter(({ href }) => here === href || here.startsWith(href + "/"))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   /* mini = icon-only. The mobile drawer always passes false. */
@@ -92,7 +106,7 @@ export default function AppShell({
 
       {!mini && (
         <div className="px-5 pb-4">
-          <span className="font-[family-name:var(--font-mono-src)] text-[.62rem] uppercase tracking-[.18em] text-[var(--color-muted)]">
+          <span className="font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.18em] text-[var(--color-muted)]">
             {ROLE_LABEL[role]} portal
           </span>
         </div>
@@ -181,10 +195,10 @@ export default function AppShell({
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="absolute left-0 top-0 flex h-full w-64 flex-col border-r border-[var(--color-line)] bg-[var(--color-deep)]">
+          <aside role="dialog" aria-modal="true" aria-label="Menu" className="absolute left-0 top-0 flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto border-r border-[var(--color-line)] bg-[var(--color-deep)]">
             <button
               onClick={() => setDrawerOpen(false)}
-              className="absolute right-3 top-4 text-[var(--color-muted)] hover:text-[var(--color-text)]"
+              className="absolute right-2 top-2.5 z-10 grid h-11 w-11 place-items-center rounded-[10px] text-[var(--color-muted)] hover:bg-[rgba(255,255,255,.05)] hover:text-[var(--color-text)]"
               aria-label="Close menu"
             >
               <X size={20} />
@@ -198,15 +212,16 @@ export default function AppShell({
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[var(--color-line)] bg-[rgba(7,13,22,.85)] px-5 backdrop-blur-md">
           <button
             onClick={() => setDrawerOpen(true)}
-            className="text-[var(--color-muted)] transition-colors hover:text-[var(--color-text)] lg:hidden"
+            className="-ml-3 grid h-11 w-11 place-items-center rounded-[10px] text-[var(--color-muted)] transition-colors hover:bg-[rgba(255,255,255,.05)] hover:text-[var(--color-text)] lg:hidden"
             aria-label="Open menu"
+            aria-expanded={drawerOpen}
           >
-            <Menu size={20} />
+            <Menu size={22} />
           </button>
 
           <button
             onClick={toggleCollapsed}
-            className="hidden text-[var(--color-muted)] transition-colors hover:text-[var(--color-signal)] lg:block"
+            className="-ml-2 hidden h-10 w-10 place-items-center rounded-[10px] text-[var(--color-muted)] transition-colors hover:bg-[rgba(255,255,255,.05)] hover:text-[var(--color-signal)] lg:grid"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}

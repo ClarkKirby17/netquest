@@ -65,16 +65,16 @@ export default async function AdminArcadePage({
               return (
                 <li key={a.id} className="nq-arcade-tile">
                   <Link href={`/admin/arcade/${a.id}`} className="group block">
-                    <div className="relative aspect-[16/9] overflow-hidden">
+                    <div className="relative aspect-[16/6] overflow-hidden sm:aspect-[16/9]">
                       <GameArt game={a.game} coverUrl={a.coverUrl} className={cn("absolute inset-0", !live && "opacity-60 grayscale-[.4]")} />
-                      <span className="absolute left-2.5 top-2.5">
+                      <span className="absolute left-2.5 top-2.5 rounded-full bg-[rgba(7,13,22,.88)]">
                         {live ? <Pill tone="signal">published</Pill> : <Pill>draft</Pill>}
                         {a.isBuiltin && <span className="ml-1.5"><Pill tone="wire">built in</Pill></span>}
                       </span>
                     </div>
                   </Link>
                   <div className="p-4">
-                    <p className="text-xs text-[var(--color-muted)]">{GAMES[a.game].name}</p>
+                    {GAMES[a.game].name !== a.title && <p className="text-xs text-[var(--color-muted)]">{GAMES[a.game].name}</p>}
                     <Link href={`/admin/arcade/${a.id}`} className="block truncate font-semibold hover:text-[var(--color-signal)]">
                       {a.title}
                     </Link>
@@ -102,7 +102,7 @@ export default async function AdminArcadePage({
       {/* create: choose a game first */}
       <section className="mt-10">
         <h2 className="mb-3 font-semibold">Make a game</h2>
-        <ul className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {ASSESSMENT_GAMES.filter((g) => !GAMES[g].terminal).map((g) => (
             <li key={g}>
               <Link

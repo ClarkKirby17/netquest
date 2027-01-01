@@ -28,7 +28,7 @@ export default function AppError({
         another page from the sidebar.
       </p>
       {error.digest && (
-        <p className="mt-3 font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+        <p className="mt-3 font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
           reference {error.digest}
         </p>
       )}

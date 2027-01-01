@@ -1,28 +1,21 @@
 import Link from "next/link";
 import { Gamepad2, Play, Star, Users } from "lucide-react";
 import { requireRole } from "@/lib/guard";
-import { GAMES } from "@/lib/game-assessments/games";
 import { arcadeGamesFor, dailyScoringRuns, type ArcadeGameCard } from "@/lib/game-assessments/arcade";
 import GameArt from "@/components/arcade/GameArt";
-import type { AssessmentGame } from "@/db/schema";
+import ArcadeBrowser from "@/components/arcade/ArcadeBrowser";
 import { cn } from "@/lib/utils";
 
 
-export default async function ArcadeGamesPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
+export default async function ArcadeGamesPage() {
   const me = await requireRole("student");
-  const { type } = await searchParams;
 
   /* Sequential on purpose (small database pool, see db/index.ts). */
   const games = await arcadeGamesFor(me.userId);
   const limit = await dailyScoringRuns();
 
-  const types = [...new Set(games.map((g) => g.game))] as AssessmentGame[];
-  const filter = types.includes(type as AssessmentGame) ? (type as AssessmentGame) : null;
-  const shown = filter ? games.filter((g) => g.game === filter) : games;
   /* Featured: the newest game that still has point runs today, else the newest. */
-  const featured = !filter ? games.find((g) => g.scoringRunsLeft > 0) ?? games[0] : null;
-  /* The featured game stays in the grid too, so every game is always listed. */
-  const grid = shown;
+  const featured = games.find((g) => g.scoringRunsLeft > 0) ?? games[0] ?? null;
   const pointsToday = games.reduce((n, g) => n + (g.dailyLimit - g.scoringRunsLeft), 0);
 
   return (
@@ -56,7 +49,7 @@ export default async function ArcadeGamesPage({ searchParams }: { searchParams: 
               <div className="nq-arcade-feature-shade" aria-hidden />
               <div className="relative flex h-full flex-col justify-end p-6 sm:p-8">
                 <span className="w-fit rounded-full bg-[rgba(0,0,0,.55)] px-3 py-1 text-xs font-semibold backdrop-blur-sm">
-                  Featured · {featured.gameName}
+                  {featured.gameName === featured.title ? "Featured" : `Featured · ${featured.gameName}`}
                 </span>
                 <h2 className="mt-3 max-w-xl font-[family-name:var(--font-display-src)] text-3xl font-bold leading-tight sm:text-4xl">
                   {featured.title}
@@ -72,58 +65,15 @@ export default async function ArcadeGamesPage({ searchParams }: { searchParams: 
             </Link>
           )}
 
-          {types.length > 1 && (
-            <nav className="mb-4 flex flex-wrap gap-2" aria-label="Filter by game">
-              {[null, ...types].map((t) => (
-                <Link
-                  key={t ?? "all"}
-                  href={t ? `/student/arcade?type=${t}` : "/student/arcade"}
-                  aria-current={filter === t ? "page" : undefined}
-                  className={cn(
-                    "rounded-full border px-3.5 py-1.5 text-sm transition-colors",
-                    filter === t
-                      ? "border-[var(--color-signal)] bg-[var(--color-signal)] font-semibold text-[var(--color-void)]"
-                      : "border-[var(--color-line)] text-[var(--color-muted)] hover:text-[var(--color-text)]"
-                  )}
-                >
-                  {t ? GAMES[t].name : "All games"}
-                </Link>
-              ))}
-            </nav>
-          )}
-
-          {grid.length > 0 && (
-            <ul className="mb-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {grid.map((g) => (
-                <li key={g.id}>
-                  <Link href={g.href} className="nq-arcade-tile group">
-                    <div className="relative aspect-[16/10] overflow-hidden">
-                      <GameArt game={g.game} coverUrl={g.coverUrl} className="absolute inset-0 transition-transform duration-300 group-hover:scale-105" />
-                      <span className="nq-arcade-play" aria-hidden>
-                        <Play size={22} fill="currentColor" />
-                      </span>
-                      <span className="absolute left-2.5 top-2.5 rounded-full bg-[rgba(0,0,0,.6)] px-2.5 py-0.5 text-[.7rem] font-medium backdrop-blur-sm">
-                        {g.gameName}
-                      </span>
-                    </div>
-                    <div className="p-3.5">
-                      <h3 className="truncate font-semibold" title={g.title}>{g.title}</h3>
-                      <div className="mt-1.5 flex items-center gap-3 text-xs text-[var(--color-muted)]">
-                        <span className="inline-flex items-center gap-1" title="Your best score">
-                          <Star size={12} /> {g.plays ? `${g.bestPercent}%` : "—"}
-                        </span>
-                        <span className="inline-flex items-center gap-1" title="Students who played">
-                          <Users size={12} /> {g.players}
-                        </span>
-                        <span className="ml-auto">up to {g.pointsPerRun} pts</span>
-                      </div>
-                      <div className="mt-2.5"><RunsPill g={g} small /></div>
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+          <ArcadeBrowser
+            games={games.map((g) => ({
+              id: g.id,
+              text: `${g.title} ${g.gameName}`.toLowerCase(),
+              pointsLeft: g.scoringRunsLeft > 0,
+              played: g.plays > 0,
+              tile: <Tile g={g} />,
+            }))}
+          />
         </>
       )}
 
@@ -131,13 +81,45 @@ export default async function ArcadeGamesPage({ searchParams }: { searchParams: 
   );
 }
 
-function RunsPill({ g, small = false }: { g: ArcadeGameCard; small?: boolean }) {
+function Tile({ g }: { g: ArcadeGameCard }) {
+  return (
+    <Link href={g.href} className="nq-arcade-tile group flex h-full flex-col">
+      <div className="relative aspect-[16/10] overflow-hidden">
+        <GameArt game={g.game} coverUrl={g.coverUrl} className="absolute inset-0 transition-transform duration-300 group-hover:scale-105" />
+        <span className="nq-arcade-play" aria-hidden>
+          <Play size={22} fill="currentColor" />
+        </span>
+        {g.gameName !== g.title && (
+          <span className="absolute left-2.5 top-2.5 rounded-full bg-[rgba(0,0,0,.7)] px-2.5 py-0.5 text-xs font-medium">{g.gameName}</span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col p-3 sm:p-3.5">
+        <h3 className="font-semibold leading-snug">{g.title}</h3>
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--color-muted)]">
+          <span className="inline-flex items-center gap-1">
+            <Star size={12} aria-hidden /> {g.plays ? `Best ${g.bestPercent}%` : "Not played yet"}
+          </span>
+          <span className="hidden items-center gap-1 sm:inline-flex">
+            <Users size={12} aria-hidden /> {g.players} player{g.players === 1 ? "" : "s"}
+          </span>
+        </p>
+        <p className={cn("mt-auto pt-2.5 text-xs", g.scoringRunsLeft > 0 ? "text-[var(--color-signal)]" : "text-[var(--color-muted)]")}>
+          {g.scoringRunsLeft > 0
+            ? `Up to ${g.pointsPerRun} pts, ${g.scoringRunsLeft} run${g.scoringRunsLeft === 1 ? "" : "s"} left`
+            : "Practice only until tomorrow"}
+        </p>
+      </div>
+    </Link>
+  );
+}
+
+function RunsPill({ g }: { g: ArcadeGameCard }) {
   const left = g.scoringRunsLeft;
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border font-medium",
-        small ? "px-2.5 py-0.5 text-[.72rem]" : "px-3 py-1 text-xs backdrop-blur-sm",
+        "px-3 py-1 text-xs backdrop-blur-sm",
         left > 0
           ? "border-[rgba(0,245,160,.4)] bg-[rgba(0,245,160,.12)] text-[var(--color-signal)]"
           : "border-[var(--color-line)] bg-[rgba(0,0,0,.35)] text-[var(--color-muted)]"

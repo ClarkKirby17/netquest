@@ -138,14 +138,14 @@ export async function GameAssessmentEditorView({ params, searchParams }: EditorP
         </Card>
       )}
 
-      <nav className="mb-4 flex gap-1 border-b border-[var(--color-line)]" aria-label="Assessment sections">
+      <nav className="mb-4 flex overflow-x-auto border-b border-[var(--color-line)] [scrollbar-width:none] sm:gap-1" aria-label="Assessment sections">
         {TABS.map(([key, label]) => (
           <Link
             key={key}
             href={`${base}/${a.id}?tab=${key}`}
             aria-current={tab === key ? "page" : undefined}
             className={
-              "-mb-px border-b-2 px-4 py-2.5 text-sm transition-colors " +
+              "-mb-px whitespace-nowrap border-b-2 px-3 py-3 text-sm sm:px-4 transition-colors " +
               (tab === key
                 ? "border-[var(--color-signal)] text-[var(--color-signal)]"
                 : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-text)]")
@@ -614,7 +614,7 @@ function PreviewTab({
           <ol className="divide-y divide-[var(--color-line)]">
             {questions.map((q, i) => (
               <li key={q.id} className="px-5 py-4">
-                <p className="font-[family-name:var(--font-mono-src)] text-[.68rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+                <p className="font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
                   Question {i + 1} · {q.points} pt{q.points === 1 ? "" : "s"}
                 </p>
                 {q.scenario && (

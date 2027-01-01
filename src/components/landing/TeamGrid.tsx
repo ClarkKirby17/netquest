@@ -9,7 +9,7 @@ export type Member = { name: string; photo: string; role: string };
    initials — onError only exists in the browser. */
 export default function TeamGrid({ team }: { team: Member[] }) {
   return (
-    <div className={`mt-12 grid gap-5 sm:grid-cols-2 ${team.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+    <div className={`mt-12 grid grid-cols-2 gap-3 sm:gap-5 ${team.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
       {team.map((member) => (
         <TeamCard key={member.name} member={member} />
       ))}
@@ -26,7 +26,7 @@ function TeamCard({ member }: { member: Member }) {
     .join("");
 
   return (
-    <article className="nq-card nq-card-hover p-6 text-center">
+    <article className="nq-card p-4 text-center last:odd:col-span-2 sm:p-6 lg:last:odd:col-span-1">
       {failed ? (
         <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border-2 border-[var(--color-signal)] bg-[var(--color-signal-soft)] font-[family-name:var(--font-display-src)] text-xl font-bold text-[var(--color-signal)]">
           {initials}

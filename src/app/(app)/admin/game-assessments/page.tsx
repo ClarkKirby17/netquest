@@ -49,7 +49,7 @@ export default async function GameAssessmentsPage({
             key={value}
             href={value === "all" ? "/admin/game-assessments" : `/admin/game-assessments?status=${value}`}
             className={
-              "rounded-full border px-3 py-1.5 text-[.82rem] transition-colors " +
+              "inline-flex min-h-10 items-center rounded-full border px-3.5 text-sm transition-colors " +
               (status === value
                 ? "border-[var(--color-signal)] bg-[var(--color-signal-soft)] text-[var(--color-signal)]"
                 : "border-[var(--color-line)] text-[var(--color-muted)] hover:border-[var(--color-muted)]")
@@ -84,11 +84,9 @@ export default async function GameAssessmentsPage({
               <tr>
                 <Th>Module</Th>
                 <Th>Assessment</Th>
-                <Th>Game</Th>
                 <Th className="text-right">Graded</Th>
                 <Th className="text-right">Pass mark</Th>
                 <Th>Status</Th>
-                <Th>Updated</Th>
                 <Th className="text-right">Actions</Th>
               </tr>
             </thead>
@@ -97,7 +95,7 @@ export default async function GameAssessmentsPage({
                 const game = GAMES[r.a.game];
                 return (
                   <tr key={r.a.id} className="transition-colors hover:bg-[rgba(255,255,255,.02)]">
-                    <Td className="w-[1%] whitespace-nowrap">
+                    <Td>
                       {r.a.kind === "arcade" ? (
                         <Pill tone="wire">arcade</Pill>
                       ) : (
@@ -113,12 +111,7 @@ export default async function GameAssessmentsPage({
                       <Link href={`/admin/game-assessments/${r.a.id}`} className="hover:text-[var(--color-signal)]">
                         {r.a.title}
                       </Link>
-                    </Td>
-                    <Td className="whitespace-nowrap">
-                      <div className="font-medium">{game.name}</div>
-                      <div className="max-w-[22rem] truncate text-[.78rem] text-[var(--color-muted)]" title={game.tagline}>
-                        {game.tagline}
-                      </div>
+                      <div className="text-[.78rem] font-normal text-[var(--color-muted)]">{game.name}</div>
                     </Td>
                     <Td className="whitespace-nowrap text-right">
                       <span className="font-medium">{r.questionCount}</span>{" "}
@@ -127,10 +120,11 @@ export default async function GameAssessmentsPage({
                     <Td className="whitespace-nowrap text-right">
                       {r.a.kind === "arcade" ? `${r.a.pointsPerRun} pts` : `${r.a.passingScore}%`}
                     </Td>
-                    <Td>{r.a.status === "published" ? <Pill tone="signal">published</Pill> : <Pill>draft</Pill>}</Td>
                     <Td className="whitespace-nowrap">
-                      <div className="text-[.85rem]">{fmt.format(r.a.updatedAt)}</div>
-                      <div className="text-[.74rem] text-[var(--color-muted)]">created {fmt.format(r.a.createdAt)}</div>
+                      {r.a.status === "published" ? <Pill tone="signal">published</Pill> : <Pill>draft</Pill>}
+                      <div className="mt-1 text-xs text-[var(--color-muted)]" title={`Created ${fmt.format(r.a.createdAt)}`}>
+                        Updated {fmt.format(r.a.updatedAt)}
+                      </div>
                     </Td>
                     <Td className="w-[1%] whitespace-nowrap text-right">
                       <div className="flex justify-end gap-2">

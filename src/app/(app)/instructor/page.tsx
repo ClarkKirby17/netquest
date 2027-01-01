@@ -41,17 +41,17 @@ export default async function InstructorDashboard() {
       <PageHead
         eyebrow="your class"
         title={`Welcome, ${me.name.split(" ")[0]}`}
-        sub="Approve students, author modules, and watch where the class stalls."
+        sub="Approve students and see how your class is doing."
         action={
           pendingN > 0 ? (
             <Link href="/instructor/approvals" className="btn btn-primary">
-              {pendingN} waiting <ArrowRight size={16} />
+              Review {pendingN} waiting student{pendingN === 1 ? "" : "s"} <ArrowRight size={16} />
             </Link>
           ) : undefined
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile icon={UserCheck} label="Pending approvals" value={pendingN} tone={pendingN ? "warn" : "plain"} />
         <StatTile icon={Users} label="Active students" value={Number(active?.n ?? 0)} />
         <StatTile icon={BookOpen} label="Live modules" value={Number(published?.n ?? 0)} tone="wire" />
@@ -61,6 +61,7 @@ export default async function InstructorDashboard() {
       <Card className="mt-4">
         <CardHead
           title="Your students"
+          sub="The five with the fewest points, so you can see who may need help."
           action={<Link href="/instructor/students" className="btn btn-ghost px-3 py-1.5 text-[.82rem]">Full roster</Link>}
         />
         <Table>

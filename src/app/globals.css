@@ -18,7 +18,7 @@
   /* ---- ink ---- */
   --color-text: #e8f4ff;
   --color-muted: #8fa7c4;
-  --color-faint: #5c718f;
+  --color-faint: #7e93b2;
 
   /* ---- signal: the one accent. Everything important is green. ---- */
   --color-signal: #00f5a0;
@@ -113,8 +113,8 @@
   /* ---------- eyebrow: reads like a status line ---------- */
   .nq-eyebrow {
     font-family: var(--font-mono);
-    font-size: 0.7rem;
-    letter-spacing: 0.18em;
+    font-size: 0.75rem;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--color-signal);
     display: inline-flex;
@@ -128,6 +128,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
+    min-height: 2.25rem;
     padding: 0.65rem 1.15rem;
     border-radius: var(--radius-sm);
     font-weight: 600;
@@ -135,6 +136,10 @@
     transition: all 0.16s ease;
     cursor: pointer;
     white-space: nowrap;
+  }
+  /* Fingers need more room than a mouse pointer. */
+  @media (pointer: coarse) {
+    .btn { min-height: 2.75rem; }
   }
   .btn-primary {
     background: var(--color-signal);
@@ -184,6 +189,41 @@
   }
 }
 
+/* ---------- layout safety ----------
+   A wide child (a table, a long button) must scroll or wrap inside its
+   own column, never push the whole page sideways. */
+@layer base { main .grid > *, .nq-card { min-width: 0; } }
+
+/* ---------- tables that don't fit ----------
+   When a table is wider than its card (usually on a phone), each row
+   becomes a small card: the first cell is its title, the rest are
+   "label: value" lines, and the action buttons are always in view.
+   ResponsiveTable decides when, and copies the column names into
+   data-label. Tables that do fit stay tables. */
+.nq-stack[data-stack] { overflow: visible; }
+.nq-stack[data-stack] :is(table, tbody, tr) { display: block; }
+.nq-stack[data-stack] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.nq-stack[data-stack] tr { padding: .9rem 1.25rem; border-bottom: 1px solid var(--color-line); }
+.nq-stack[data-stack] tbody tr:last-child { border-bottom: 0; }
+.nq-stack[data-stack] td {
+  display: flow-root; width: auto; padding: .28rem 0; border: 0; text-align: right; white-space: normal; overflow-wrap: anywhere;
+}
+.nq-stack[data-stack] td:empty { display: none; }
+.nq-stack[data-stack] td[data-label]::before {
+  content: attr(data-label); float: left; margin-right: 1rem;
+  color: var(--color-muted); font-family: var(--font-body); font-size: .8125rem; font-weight: 400; line-height: 1.5rem;
+}
+.nq-stack[data-stack] td .nq-progress { display: inline-block; width: 50%; vertical-align: middle; }
+.nq-stack[data-stack] td:first-child, .nq-stack[data-stack] td[data-wide],
+.nq-stack[data-stack] td[data-actions] { text-align: left; }
+.nq-stack[data-stack] td:first-child { font-size: .95rem; }
+.nq-stack[data-stack] td[data-actions] { padding-top: .6rem; }
+.nq-stack[data-stack] td[data-actions] > div { justify-content: flex-start; flex-wrap: wrap; }
+.nq-stack[data-stack] td:first-child::before { content: none; }
+.nq-stack[data-stack] tr[data-lead] td:first-child { padding-bottom: 0; color: var(--color-muted); font-size: .8125rem; }
+.nq-stack[data-stack] tr[data-lead] td:nth-child(2) { text-align: left; font-size: .95rem; font-weight: 500; }
+.nq-stack[data-stack] tr[data-lead] td:nth-child(2)::before { content: none; }
+
 /* ---------- motion, opt-out respected ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -228,7 +268,7 @@
 }
 .nq-embed-tag {
   position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 6px;
-  background: rgba(0,0,0,.7); color: #fff; font-size: .7rem; cursor: pointer;
+  background: rgba(0,0,0,.7); color: #fff; font-size: .75rem; cursor: pointer;
 }
 /* In the editor, clicks on a YouTube preview select the block (so it can
    be moved or deleted) instead of going into the player. */
@@ -238,7 +278,7 @@
 }
 .nq-editor-body th, .nq-prose th {
   background: var(--color-deep); font-family: var(--font-mono);
-  font-size: .72rem; text-transform: uppercase; letter-spacing: .08em;
+  font-size: .75rem; text-transform: uppercase; letter-spacing: .08em;
   color: var(--color-muted); text-align: left;
 }
 .nq-editor-body th, .nq-editor-body td, .nq-prose th, .nq-prose td {
@@ -246,7 +286,7 @@
 }
 .nq-editor-body .is-editor-empty:first-child::before {
   content: attr(data-placeholder);
-  color: #3d4f6b; float: left; height: 0; pointer-events: none;
+  color: var(--color-faint); float: left; height: 0; pointer-events: none;
 }
 /* the [[page]] marker reads as a visible break while editing */
 .nq-editor-body p:has(> br):empty { margin: 0; }
@@ -584,7 +624,7 @@ button[data-pending]::after {
 
 /* Module route: hops connected by a line, like a traceroute. */
 .nq-route { display: flex; gap: 0; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; }
-.nq-route li { position: relative; flex: 0 0 116px; }
+.nq-route li { position: relative; flex: 1 0 116px; }
 .nq-route li + li::before {
   content: ""; position: absolute; top: 19px; right: calc(50% + 20px); width: calc(100% - 40px); height: 2px;
   background: var(--color-line);
@@ -634,6 +674,10 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   border-radius: 20px; border: 1px solid var(--color-line);
 }
 .nq-arcade-feature .nq-art-icon { opacity: .35; transform: translateX(28%); }
+@media (max-width: 640px) {
+  .nq-arcade-feature { min-height: 230px; }
+  .nq-arcade-feature .nq-art-icon { opacity: .16; transform: translate(70%, -28%); }
+}
 .nq-arcade-feature-shade {
   position: absolute; inset: 0;
   background: linear-gradient(90deg, rgba(7,13,22,.92) 0%, rgba(7,13,22,.55) 55%, rgba(7,13,22,.1) 100%);
@@ -718,7 +762,7 @@ html[data-reduce-motion="1"] *, html[data-reduce-motion="1"] *::before, html[dat
   outline: none;
   transition: border-color .15s ease, box-shadow .15s ease;
 }
-.nq-field::placeholder { color: #45597a; }
+.nq-field::placeholder { color: var(--color-faint); }
 .nq-field:hover { border-color: #2e4265; }
 .nq-field:focus { border-color: var(--color-signal); box-shadow: 0 0 0 3px rgba(0,245,160,.14); }
 .nq-field[aria-invalid="true"] { border-color: var(--color-alert); }

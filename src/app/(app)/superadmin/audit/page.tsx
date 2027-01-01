@@ -93,13 +93,13 @@ export default async function AuditPage({
       <Card className="mb-4 p-4">
         <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
-            <label htmlFor="q" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+            <label htmlFor="q" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
               Event or details
             </label>
             <input id="q" name="q" defaultValue={q} placeholder="login, approved, export…" className={inputCx} />
           </div>
           <div>
-            <label htmlFor="role" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+            <label htmlFor="role" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
               Actor
             </label>
             <select id="role" name="role" defaultValue={role} className={inputCx + " cursor-pointer"}>
@@ -111,13 +111,13 @@ export default async function AuditPage({
             </select>
           </div>
           <div>
-            <label htmlFor="from" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+            <label htmlFor="from" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
               From
             </label>
             <input id="from" name="from" type="date" defaultValue={from} className={inputCx} />
           </div>
           <div>
-            <label htmlFor="to" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-[.14em] text-[var(--color-muted)]">
+            <label htmlFor="to" className="mb-1.5 block font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-[.14em] text-[var(--color-muted)]">
               To
             </label>
             <input id="to" name="to" type="date" defaultValue={to} className={inputCx} />
@@ -153,7 +153,7 @@ export default async function AuditPage({
                     <Td className="text-sm">
                       {r.actor ?? <span className="text-[var(--color-muted)]">—</span>}
                       {r.role && (
-                        <span className="ml-2 font-[family-name:var(--font-mono-src)] text-[.65rem] uppercase tracking-wider text-[var(--color-muted)]">
+                        <span className="ml-2 font-[family-name:var(--font-mono-src)] text-xs uppercase tracking-wider text-[var(--color-muted)]">
                           {r.role}
                         </span>
                       )}

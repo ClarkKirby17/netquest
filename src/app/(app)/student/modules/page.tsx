@@ -32,7 +32,7 @@ export default async function StudentModulesPage() {
             const body = (
               <Card
                 hover={!locked}
-                className={locked ? "p-5 opacity-55" : "p-5 h-full"}
+                className={locked ? "h-full p-5 opacity-80" : "p-5 h-full"}
               >
                 <div className="flex items-start gap-3"><div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
@@ -85,7 +85,7 @@ export default async function StudentModulesPage() {
             );
 
             return locked ? (
-              <div key={m.id}>{body}</div>
+              <div key={m.id} className="h-full">{body}</div>
             ) : (
               <Link key={m.id} href={`/student/modules/${m.id}`} className="block">
                 {body}
