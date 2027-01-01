@@ -10,11 +10,11 @@ import { PANEL_GAMES, gameCountWord } from "@/components/auth/PatchPanel";
    look best — around 400x400. Any card without a photo falls back to
    initials, so the section never looks broken while you gather them. */
 const TEAM = [
-  { name: "Jed Neo Mirabueno", photo: "/team/jed.jpg", role: "Developer" },
-  { name: "Jorence Perualila", photo: "/team/jorence.jpg", role: "Developer" },
-  { name: "Michael John Quinones", photo: "/team/michael.jpg", role: "Developer" },
-  { name: "John Michael Dela Cruz", photo: "/team/john.jpg", role: "Developer" },
-  { name: "Clark Kirby Normor", photo: "/team/clark.jpg", role: "Developer" },
+  { name: "Jed Neo Mirabueno", photo: "/team/jed.jpg", role: "UX/UI Designer" },
+  { name: "Jorence Perualila", photo: "/team/jorence.jpg", role: "Web Developer" },
+  { name: "Clark Kirby Normor", photo: "/team/clark.jpg", role: "Full Stack Developer" },
+  { name: "MJ Quinones", photo: "/team/michael.jpg", role: "Backend Developer" },
+  { name: "John Michael Dela Cruz", photo: "/team/john.jpg", role: "Front-end Developer" },
 ];
 
 /* What one module looks like, start to finish: a real sequence, drawn
